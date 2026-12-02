@@ -36,6 +36,13 @@
       "when": 1795318045348,
       "tag": "0004_widen_for_legacy",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796187132158,
+      "tag": "0005_rates",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useMemo, useRef, useState } from "react";
+import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import type { ReservationFormState } from "@/app/(app)/reservations/actions";
+import { quoteReservationAction, type ReservationFormState } from "@/app/(app)/reservations/actions";
 import { buttonClass } from "@/components/ui/button";
 import { PAYMENT_LABELS, SITE_NAMES, TRIP_LABELS, VEHICLE_LABELS, formatMoney } from "@/lib/format";
 import type { LocationGroup } from "@/server/reference-data";
@@ -47,6 +47,44 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
     const sum = legs.reduce((s, k) => s + num(money[`${k}.rate`]) + num(money[`${k}.nightCharge`]), 0) + num(money.upgradeCost) - num(money.discount);
     return Math.max(0, Math.round(sum * 100) / 100);
   }, [money, tripType]);
+
+  // "Calculate from rates": asks the server for the current rates and fills the price fields; staff can still edit them.
+  const [quoting, startQuote] = useTransition();
+  const [quoteNote, setQuoteNote] = useState<{ tone: "ok" | "warn"; lines: string[] } | null>(null);
+  const calculateFromRates = () => {
+    const form = formRef.current;
+    if (!form) return;
+    const data = new FormData(form);
+    const val = (k: string) => String(data.get(k) ?? "");
+    const legs = Object.fromEntries(
+      (LEGS_FOR_TRIP[tripType] ?? []).map((k) => [k, { pickupLocationId: val(`${k}.pickupLocationId`) || null, dropLocationId: val(`${k}.dropLocationId`) || null }]),
+    );
+    startQuote(async () => {
+      const res = await quoteReservationAction({
+        tripType: tripType as "arrival",
+        adults: val("adults") || "0",
+        children: val("children") || "0",
+        babies: val("babies") || "0",
+        vehicleClass: val("vehicleClass") === "business" ? "business" : "economy",
+        legs,
+      });
+      const filled: FormValues = {};
+      for (const [k, v] of Object.entries(res.legRates)) filled[`${k}.rate`] = String(v);
+      if (Object.keys(res.legRates).length) filled.upgradeCost = String(res.upgradeCost);
+      for (const [name, v] of Object.entries(filled)) {
+        const el = form.elements.namedItem(name);
+        if (el instanceof HTMLInputElement) el.value = v;
+      }
+      setMoney((m) => ({ ...m, ...filled }));
+      const done = Object.keys(res.legRates).map((k) => `${k === "single" ? "Transfer" : k[0].toUpperCase() + k.slice(1)}: ${formatMoney(res.legRates[k])}`);
+      if (Object.keys(res.legRates).length && res.upgradeCost) done.push(`Business surcharge: ${formatMoney(res.upgradeCost)}`);
+      setQuoteNote(
+        res.ok
+          ? { tone: "ok", lines: [`Filled from current rates. ${done.join(" · ")}`] }
+          : { tone: "warn", lines: [...(done.length ? [`Filled: ${done.join(" · ")}`] : []), ...res.messages.map((m) => `Not priced — ${m}. Enter it by hand.`)] },
+      );
+    });
+  };
 
   const f = (name: string) => ({
     name,
@@ -220,6 +258,17 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
       </Card>
 
       <Card title="Price and payment">
+        <div className="-mt-1 mb-5 flex flex-col gap-3 rounded-lg bg-canvas p-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[12px] text-muted">Fills the transfer rates and the Business surcharge from the Rates table, using the places, passengers and vehicle above.</p>
+          <button type="button" onClick={calculateFromRates} disabled={quoting} className={buttonClass("secondary", "shrink-0")}>
+            {quoting ? "Calculating…" : "Calculate from rates"}
+          </button>
+        </div>
+        {quoteNote ? (
+          <div role="status" className={`mb-5 rounded-lg border px-4 py-3 text-[13px] ${quoteNote.tone === "ok" ? "border-green-ink/30 bg-green-soft text-green-ink" : "border-pending-ink/30 bg-pending-soft text-pending-ink"}`}>
+            {quoteNote.lines.map((l) => <p key={l}>{l}</p>)}
+          </div>
+        ) : null}
         <Grid>
           <Field label="Vehicle upgrade cost (EUR)" name="upgradeCost" error={errors.upgradeCost}><input {...moneyField("upgradeCost")} /></Field>
           <Field label="Voucher code" name="voucherCode" error={errors.voucherCode}><input {...f("voucherCode")} /></Field>

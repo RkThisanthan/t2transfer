@@ -6,7 +6,8 @@ export type IconName =
   | "route" | "user-round" | "eye" | "eye-off" | "arrow-right" | "shield-check" | "shield-check-16"
   | "log-out" | "list-checks" | "sliders-horizontal" | "calendar-days" | "search" | "search-white"
   | "chevron-up" | "plane-landing" | "plane-takeoff" | "map-pin" | "external-link" | "pencil"
-  | "message-circle" | "trash-2";
+  | "message-circle" | "trash-2"
+  | "map-pin-plus" | "plus-white" | "chevron-down" | "plane-landing-17" | "map-pin-17";
 
 type IconProps = { name: IconName; size: number; className?: string };
 

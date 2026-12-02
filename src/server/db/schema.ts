@@ -323,5 +323,48 @@ export const auditLogs = mysqlTable(
   (t) => [index("audit_logs_record_idx").on(t.auditableType, t.auditableId), index("audit_logs_user_idx").on(t.userId, t.createdAt)],
 );
 
+// ---------------------------------------------------------------------------
+// Rates (spec P1-RAT). One rate = route (pickup → drop) + trip type, with a price per passenger tier.
+// Tiers follow the legacy grid: 1–3 passengers (pax_max 3), then 4, 5, … 24 individually.
+// A tier without a row is "not offered". Business vehicles add `business_surcharge` to the price.
+
+export const RATE_TRIP_TYPES = ["one_way", "round_trip"] as const;
+export const RATE_TIERS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24] as const;
+
+export const rates = mysqlTable(
+  "rates",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    pickupLocationId: int("pickup_location_id", { unsigned: true })
+      .notNull()
+      .references(() => locations.id),
+    dropLocationId: int("drop_location_id", { unsigned: true })
+      .notNull()
+      .references(() => locations.id),
+    tripType: mysqlEnum("trip_type", RATE_TRIP_TYPES).notNull(),
+    businessSurcharge: money("business_surcharge").notNull().default(0),
+    legacyId: int("legacy_id"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("rates_route_trip_unique").on(t.pickupLocationId, t.dropLocationId, t.tripType),
+    index("rates_drop_idx").on(t.dropLocationId),
+    uniqueIndex("rates_legacy_unique").on(t.legacyId),
+  ],
+);
+
+export const ratePrices = mysqlTable(
+  "rate_prices",
+  {
+    rateId: int("rate_id", { unsigned: true })
+      .notNull()
+      .references(() => rates.id, { onDelete: "cascade" }),
+    paxMax: int("pax_max").notNull(), // 3 = "1–3 passengers", otherwise the exact passenger count
+    price: money("price").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.rateId, t.paxMax] })],
+);
+
+export type Rate = typeof rates.$inferSelect;
 export type Reservation = typeof reservations.$inferSelect;
 export type ReservationLeg = typeof reservationLegs.$inferSelect;
