@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requirePermission } from "@/server/auth/permissions";
+import { requireUser } from "@/server/auth/guard";
+import { can, requirePermission } from "@/server/auth/permissions";
 import { getRequestMeta } from "@/server/auth/request-meta";
-import { adminReservationSchema } from "@/server/reservations/input";
+import { priceBooking } from "@/server/rates/pricing";
+import { adminReservationSchema, LEGS_FOR_TRIP } from "@/server/reservations/input";
 import {
   createReservation,
   restoreReservation,
@@ -86,4 +88,40 @@ export async function restoreReservationAction(id: number) {
   await restoreReservation(id, await actor(user.id));
   revalidatePath("/reservations");
   redirect(`/reservations/${id}?restored=1`);
+}
+
+export type RateQuoteResult = {
+  ok: boolean;
+  /** Transfer rates per leg ("arrival", "departure", "single"); missing legs could not be priced. */
+  legRates: Record<string, number>;
+  upgradeCost: number;
+  messages: string[];
+};
+
+const quoteLeg = z.object({
+  pickupLocationId: z.coerce.number().int().nonnegative().nullable(),
+  dropLocationId: z.coerce.number().int().nonnegative().nullable(),
+});
+const quoteRequest = z.object({
+  tripType: z.enum(["arrival", "departure", "arrival_departure", "single"]),
+  adults: z.coerce.number().int().min(0).max(99),
+  children: z.coerce.number().int().min(0).max(99),
+  babies: z.coerce.number().int().min(0).max(99),
+  vehicleClass: z.enum(["economy", "business"]),
+  legs: z.partialRecord(z.enum(["arrival", "departure", "single"]), quoteLeg),
+});
+
+/** "Calculate from rates" in the reservation form (P1-RAT-05). Same rules as the Booking API; saves nothing. */
+export async function quoteReservationAction(request: z.input<typeof quoteRequest>): Promise<RateQuoteResult> {
+  const user = await requireUser();
+  if (!(await can(user, "reservations.create")) && !(await can(user, "reservations.edit"))) redirect("/forbidden");
+
+  const parsed = quoteRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, legRates: {}, upgradeCost: 0, messages: ["Check the trip type, passengers and vehicle."] };
+  const q = parsed.data;
+  if (q.adults + q.children + q.babies < 1) return { ok: false, legRates: {}, upgradeCost: 0, messages: ["Enter the number of passengers first."] };
+
+  const legs = Object.fromEntries(LEGS_FOR_TRIP[q.tripType].map((k) => [k, q.legs[k] ?? { pickupLocationId: null, dropLocationId: null }]));
+  const pricing = await priceBooking({ ...q, legs });
+  return { ok: pricing.complete, legRates: pricing.legRates as Record<string, number>, upgradeCost: pricing.upgradeCost, messages: pricing.missing };
 }

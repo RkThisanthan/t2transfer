@@ -10,6 +10,7 @@ import {
 } from "@/server/db/schema";
 import { diff, writeAudit, type Actor } from "@/server/audit";
 import { LEGS_FOR_TRIP, type AdminReservationInput, type PublicBookingInput } from "./input";
+import { priceBooking } from "@/server/rates/pricing";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type LegKind = (typeof LEG_KINDS)[number];
@@ -123,23 +124,33 @@ export async function createReservation(input: AdminReservationInput, actor: Act
 }
 
 /** Booking API: same as create, but status/prices/payment are set by the server, not the caller. */
-export function createPublicBooking(input: PublicBookingInput, site: Reservation["site"], actor: Actor) {
-  // TODO(P1-RAT-05, P1-VCH-05): price legs from the rates table and apply the voucher once those modules exist.
-  const unpriced = { rate: 0, nightCharge: 0, vatRate: 0 };
-  const withPrice = <T extends object>(leg: T | undefined) => (leg ? { ...leg, ...unpriced } : undefined);
+/** Legs that belong to the booking's trip type (a caller may send extra ones). */
+function activeLegs(input: { tripType: AdminReservationInput["tripType"] } & Partial<Record<LegKind, object | undefined>>) {
+  return Object.fromEntries(LEGS_FOR_TRIP[input.tripType].map((k) => [k, input[k]])) as Partial<Record<LegKind, { pickupLocationId?: number | null; dropLocationId?: number | null }>>;
+}
+
+/**
+ * Booking API: same as create, but prices come from the rates table (P1-RAT-05) and status/payment are set by
+ * the server. Transfers that cannot be priced get 0 and a staff note explains why.
+ * TODO(P1-VCH-05): apply the voucher discount once the vouchers module exists.
+ */
+export async function createPublicBooking(input: PublicBookingInput, site: Reservation["site"], actor: Actor) {
+  const pricing = await priceBooking({ ...input, legs: activeLegs(input) });
+  const withPrice = <T extends object>(kind: LegKind, leg: T | undefined) =>
+    leg ? { ...leg, rate: pricing.legRates[kind] ?? 0, nightCharge: 0, vatRate: 0 } : undefined;
   return createReservation(
     {
       ...input,
-      arrival: withPrice(input.arrival),
-      departure: withPrice(input.departure),
-      single: withPrice(input.single),
+      arrival: withPrice("arrival", input.arrival),
+      departure: withPrice("departure", input.departure),
+      single: withPrice("single", input.single),
       site,
       status: "pending",
-      upgradeCost: 0,
+      upgradeCost: pricing.upgradeCost,
       discount: 0,
       paymentMethod: null,
       paymentStatus: "unpaid",
-      specialNotes: null,
+      specialNotes: pricing.complete ? null : `Price to check: ${pricing.missing.join("; ")}.`,
     },
     actor,
   );
