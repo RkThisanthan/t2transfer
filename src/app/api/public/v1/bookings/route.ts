@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { clientIp, guardApi, json } from "@/server/api/http";
 import { db } from "@/server/db/client";
 import { idempotencyKeys } from "@/server/db/schema";
-import { publicBookingSchema } from "@/server/reservations/input";
+import { pastTimeErrors, publicBookingSchema } from "@/server/reservations/input";
 import { createPublicBooking, getReservation } from "@/server/reservations/service";
 import { bookingSummary } from "./summary";
 
@@ -51,6 +51,10 @@ export async function POST(req: NextRequest) {
 
   const parsed = publicBookingSchema.safeParse(body);
   if (!parsed.success) return json(422, { error: "validation_failed", errors: validationErrors(parsed.error.issues) });
+  const past = pastTimeErrors(parsed.data);
+  if (Object.keys(past).length) {
+    return json(422, { error: "validation_failed", errors: Object.fromEntries(Object.entries(past).map(([k, m]) => [k, [m]])) });
+  }
 
   // Reserve the key before creating, so two identical requests at the same time cannot both create a booking.
   try {

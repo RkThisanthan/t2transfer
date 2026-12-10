@@ -63,14 +63,24 @@ async function importRates(sql: string, locationIdByLegacy: Map<number, number>)
   const rows = readInsert(sql, "rates_new").map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]])));
   rows.sort((a, b) => Number(a.id) - Number(b.id));
 
+  // Staff edit one-way rates only, so a route with just a round-trip price also gets a one-way rate at half.
+  const isRound = (r: Record<string, Value>) => String(r.trip).trim() === "2";
+  const routeKey = (r: Record<string, Value>) => `${Number(r.pickfrom)}-${Number(r.dest)}`;
+  const oneWayRoutes = new Set(rows.filter((r) => !isRound(r)).map(routeKey));
+  const jobs = rows.flatMap((r) => {
+    const own = { r, tripType: isRound(r) ? ("round_trip" as const) : ("one_way" as const), factor: 1, legacy: true };
+    return isRound(r) && !oneWayRoutes.has(routeKey(r)) ? [own, { r, tripType: "one_way" as const, factor: 0.5, legacy: false }] : [own];
+  });
+
   let imported = 0;
   const skipped: number[] = [];
-  for (const r of rows) {
+  for (const { r, tripType, factor, legacy } of jobs) {
     const pickup = locationIdByLegacy.get(Number(r.pickfrom));
     const drop = locationIdByLegacy.get(Number(r.dest));
-    if (!pickup || !drop) { skipped.push(Number(r.id)); continue; }
-    const tripType = String(r.trip).trim() === "2" ? "round_trip" : "one_way";
-    const businessSurcharge = Math.max(0, Number(r.business) || 0);
+    if (!pickup || !drop) { if (legacy) skipped.push(Number(r.id)); continue; }
+    const half = (n: number) => Math.round(n * factor * 100) / 100;
+    const businessSurcharge = half(Math.max(0, Number(r.business) || 0));
+    const legacyId = legacy ? Number(r.id) : null;
 
     await db.transaction(async (tx) => {
       const [existing] = await tx
@@ -79,16 +89,16 @@ async function importRates(sql: string, locationIdByLegacy: Map<number, number>)
         .where(and(eq(rates.pickupLocationId, pickup), eq(rates.dropLocationId, drop), eq(rates.tripType, tripType)));
       let rateId = existing?.id;
       if (rateId) {
-        await tx.update(rates).set({ businessSurcharge, legacyId: Number(r.id) }).where(eq(rates.id, rateId));
+        await tx.update(rates).set(legacy ? { businessSurcharge, legacyId } : { businessSurcharge }).where(eq(rates.id, rateId));
         await tx.delete(ratePrices).where(eq(ratePrices.rateId, rateId));
       } else {
-        const [res] = await tx.insert(rates).values({ pickupLocationId: pickup, dropLocationId: drop, tripType, businessSurcharge, legacyId: Number(r.id) });
+        const [res] = await tx.insert(rates).values({ pickupLocationId: pickup, dropLocationId: drop, tripType, businessSurcharge, legacyId });
         rateId = res.insertId;
       }
-      const prices = TIER_COLUMNS.map(([col, paxMax]) => ({ rateId: rateId!, paxMax, price: Number(r[col]) || 0 })).filter((p) => p.price > 0);
+      const prices = TIER_COLUMNS.map(([col, paxMax]) => ({ rateId: rateId!, paxMax, price: half(Number(r[col]) || 0) })).filter((p) => p.price > 0);
       if (prices.length) await tx.insert(ratePrices).values(prices);
     });
-    imported++;
+    if (legacy) imported++;
   }
   return { imported, skipped };
 }

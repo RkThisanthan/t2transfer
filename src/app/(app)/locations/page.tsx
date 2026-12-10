@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
+import { Fragment } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { FilterAccordion } from "@/components/ui/filter-accordion";
@@ -9,7 +10,7 @@ import { PageIntro } from "@/components/ui/page-intro";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "@/server/reservations/service";
 import { can, requirePermission } from "@/server/auth/permissions";
-import { listLocations, listLocationTypes, type LocationFilters } from "@/server/locations/service";
+import { listLocations, listLocationTypes, type LocationFilters, type LocationTypeRow } from "@/server/locations/service";
 import { LocationModalButton, LocationTypeModalButton } from "@/components/locations/location-modals";
 import { deleteLocationAction, deleteLocationTypeAction, saveLocationAction, saveLocationTypeAction, setLocationActiveAction } from "./actions";
 
@@ -43,21 +44,17 @@ function Badge({ active }: { active: boolean }) {
   );
 }
 
-// P1-LOC-01 / P1-LOC-02: locations and location types. Replaces legacy UC-16.
+// P1-LOC-01 / P1-LOC-02: locations and location types in one list (locations grouped under their type).
+// Replaces legacy UC-16.
 export default async function LocationsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requirePermission("locations.view");
   const sp = await searchParams;
-  const tab = one(sp.tab) === "types" ? "types" : "locations";
   const filters: LocationFilters = {
     q: one(sp.q),
     typeId: Number(one(sp.typeId)) || undefined,
     status: one(sp.status) === "active" || one(sp.status) === "inactive" ? (one(sp.status) as "active" | "inactive") : undefined,
   };
-  const [canManage, types, allRows] = await Promise.all([
-    can(user, "locations.manage"),
-    listLocationTypes(),
-    tab === "locations" ? listLocations(filters) : Promise.resolve([]),
-  ]);
+  const [canManage, types, allRows] = await Promise.all([can(user, "locations.manage"), listLocationTypes(), listLocations(filters)]);
 
   // Pagination (same component and page size as Reservations). The list is small, so it is sliced in memory.
   const pageCount = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
@@ -74,18 +71,48 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
 
   const notice = NOTICES[one(sp.notice) ?? ""];
   const error = one(sp.error);
+  const typeById = new Map(types.map((t) => [t.id, t]));
+  const filtered = Boolean(filters.q || filters.typeId || filters.status);
+  // Types without locations have no rows, so they are listed at the end (last page, unfiltered) to stay editable.
+  const emptyTypes = !filtered && page === pageCount ? types.filter((t) => t.locationCount === 0) : [];
+  const colCount = canManage ? 6 : 5;
 
-  const tabLink = (key: "locations" | "types", label: string, n: number) => (
-    <Link
-      href={key === "types" ? "/locations?tab=types" : "/locations"}
-      aria-current={tab === key ? "page" : undefined}
-      className={`flex h-11 items-center gap-2 border-b-3 px-1 text-[14px] ${tab === key ? "border-brand font-semibold text-brand-dark" : "border-transparent text-muted hover:text-ink"}`}
-    >
-      {label}
-      <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted">{n}</span>
-    </Link>
+  const typeHeader = (t: LocationTypeRow) => (
+    <tr className="border-t border-line bg-brand-soft/50">
+      <td colSpan={colCount} className="px-4 py-3 pl-6 pr-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink">
+            <span className="font-extrabold">{t.name}</span>
+            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-muted">
+              {t.locationCount} location{t.locationCount === 1 ? "" : "s"}
+            </span>
+            <span className="text-[12px] text-muted">Type sort order {t.sortOrder}</span>
+          </p>
+          {canManage ? (
+            <div className="flex gap-2">
+              <LocationTypeModalButton
+                label="Edit type"
+                icon="pencil"
+                title={`Edit ${t.name}`}
+                action={saveLocationTypeAction.bind(null, t.id)}
+                initial={{ name: t.name, sortOrder: String(t.sortOrder) }}
+                submitLabel="Save changes"
+              />
+              {t.locationCount === 0 ? (
+                <ConfirmActionButton
+                  action={deleteLocationTypeAction.bind(null, t.id)}
+                  label="Delete type"
+                  variant="danger"
+                  icon="trash-2"
+                  confirm={{ title: "Delete this location type?", message: <><span className="font-semibold text-ink">{t.name}</span> has no locations and will be removed.</>, confirmLabel: "Delete type", tone: "danger" }}
+                />
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </td>
+    </tr>
   );
-  const totalLocations = types.reduce((s, t) => s + t.locationCount, 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -93,10 +120,9 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
         title="Locations"
         actions={
           canManage ? (
-            tab === "types" ? (
+            <>
               <LocationTypeModalButton
                 label="New location type"
-                variant="primary"
                 buttonClassName="w-full lg:w-auto"
                 title="New location type"
                 description="Types group the places in the booking form, e.g. Paris Airports."
@@ -104,7 +130,6 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
                 initial={{ sortOrder: "100" }}
                 submitLabel="Create type"
               />
-            ) : (
               <LocationModalButton
                 label="New location"
                 variant="primary"
@@ -115,7 +140,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
                 types={types}
                 submitLabel="Create location"
               />
-            )
+            </>
           ) : null
         }
       />
@@ -123,69 +148,66 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
       {notice ? <p role="status" className="rounded-lg border border-green-ink/30 bg-green-soft px-4 py-3 text-[13px] text-green-ink">{notice}</p> : null}
       {error ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{error}</p> : null}
 
-      <nav aria-label="Location sections" className="flex gap-6 border-b border-line">
-        {tabLink("locations", "Locations", totalLocations)}
-        {tabLink("types", "Location types", types.length)}
-      </nav>
+      <FilterAccordion key={JSON.stringify(filters)} title="Find locations" activeCount={[filters.q, filters.typeId, filters.status].filter(Boolean).length}>
+        <Form action="/locations" scroll={false} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="q" className="text-[12px] font-semibold text-ink">Name</label>
+            <input id="q" name="q" defaultValue={filters.q} placeholder="Search locations…" className={fieldBox} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="typeId" className="text-[12px] font-semibold text-ink">Type</label>
+            <select id="typeId" name="typeId" defaultValue={filters.typeId ?? ""} className={fieldBox}>
+              <option value="">All types</option>
+              {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="status" className="text-[12px] font-semibold text-ink">Status</label>
+            <select id="status" name="status" defaultValue={filters.status ?? ""} className={fieldBox}>
+              <option value="">All</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className={buttonClass("primary", "flex-1 lg:flex-none")}>
+              <Icon name="search-white" size={18} />
+              Search
+            </button>
+            <Link href="/locations" scroll={false} className={buttonClass("secondary")}>Reset</Link>
+          </div>
+        </Form>
+      </FilterAccordion>
 
-      {tab === "locations" ? (
-        <>
-          <FilterAccordion key={JSON.stringify(filters)} title="Find locations" activeCount={[filters.q, filters.typeId, filters.status].filter(Boolean).length}>
-          <Form action="/locations" scroll={false} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
-            <div className="flex flex-col gap-2">
-              <label htmlFor="q" className="text-[12px] font-semibold text-ink">Name</label>
-              <input id="q" name="q" defaultValue={filters.q} placeholder="Search locations…" className={fieldBox} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <label htmlFor="typeId" className="text-[12px] font-semibold text-ink">Type</label>
-              <select id="typeId" name="typeId" defaultValue={filters.typeId ?? ""} className={fieldBox}>
-                <option value="">All types</option>
-                {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </div>
-            <div className="flex flex-col gap-2">
-              <label htmlFor="status" className="text-[12px] font-semibold text-ink">Status</label>
-              <select id="status" name="status" defaultValue={filters.status ?? ""} className={fieldBox}>
-                <option value="">All</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-            <div className="flex gap-2">
-              <button type="submit" className={buttonClass("primary", "flex-1 lg:flex-none")}>
-                <Icon name="search-white" size={18} />
-                Search
-              </button>
-              <Link href="/locations" scroll={false} className={buttonClass("secondary")}>Reset</Link>
-            </div>
-          </Form>
-          </FilterAccordion>
-
-          <section className="overflow-x-auto rounded-xl border border-line bg-white lg:overflow-clip">
-            {rows.length === 0 ? (
-              <p className="px-6 py-10 text-center text-[14px] text-muted">No locations match these filters.</p>
-            ) : (
-              <table className="w-full min-w-[760px] border-collapse">
-                <thead className="bg-canvas">
-                  <tr>
-                    <th className={`${th} w-14`}>#</th>
-                    <th className={th}>Name</th>
-                    <th className={th}>Type</th>
-                    <th className={th}>Sort order</th>
-                    <th className={th}>Used by</th>
-                    <th className={th}>Status</th>
-                    {canManage ? <th className={`${th} text-right`}>Actions</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((l, i) => (
-                    <tr key={l.id} className="border-t border-line">
+      <section className="overflow-x-auto rounded-xl border border-line bg-white lg:overflow-clip">
+        {rows.length === 0 && emptyTypes.length === 0 ? (
+          <p className="px-6 py-10 text-center text-[14px] text-muted">No locations match these filters.</p>
+        ) : (
+          <table className="w-full min-w-[760px] border-collapse">
+            <thead className="bg-canvas">
+              <tr>
+                <th className={`${th} w-14`}>#</th>
+                <th className={th}>Name</th>
+                <th className={th}>Type</th>
+                <th className={th}>Sort order</th>
+                <th className={th}>Status</th>
+                {canManage ? <th className={`${th} text-right`}>Actions</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((l, i) => {
+                // A type header starts each group, and repeats at the top of a page that continues a group.
+                const type = typeById.get(l.locationTypeId);
+                const newGroup = i === 0 || rows[i - 1].locationTypeId !== l.locationTypeId;
+                return (
+                  <Fragment key={l.id}>
+                    {newGroup && type ? typeHeader(type) : null}
+                    <tr className="border-t border-line">
                       {/* Row number continues across pages (page 2 starts at 21), as on Reservations */}
                       <td className={`${td} font-semibold text-muted`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
                       <td className={`${td} font-semibold`}>{l.name}</td>
                       <td className={td}>{l.typeName}</td>
                       <td className={`${td} text-muted`}>{l.sortOrder}</td>
-                      <td className={`${td} text-muted`}>{l.usage === 0 ? "Not used" : `${l.usage} transfer${l.usage === 1 ? "" : "s"}`}</td>
                       <td className={td}><Badge active={l.isActive} /></td>
                       {canManage ? (
                         <td className={`${td} text-right`}>
@@ -235,65 +257,24 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
                         </td>
                       ) : null}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-          {allRows.length > 0 ? (
-            <Pagination page={page} pageCount={pageCount} hrefFor={hrefFor} total={allRows.length} pageSize={PAGE_SIZE} itemLabel="locations" />
-          ) : null}
-        </>
-      ) : (
-        <section className="overflow-x-auto rounded-xl border border-line bg-white lg:overflow-clip">
-          <table className="w-full min-w-[560px] border-collapse">
-            <thead className="bg-canvas">
-              <tr>
-                <th className={`${th} w-14`}>#</th>
-                <th className={th}>Name</th>
-                <th className={th}>Sort order</th>
-                <th className={th}>Locations</th>
-                {canManage ? <th className={`${th} text-right`}>Actions</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {types.map((t, i) => (
-                <tr key={t.id} className="border-t border-line">
-                  <td className={`${td} font-semibold text-muted`}>{i + 1}</td>
-                  <td className={`${td} font-semibold`}>{t.name}</td>
-                  <td className={`${td} text-muted`}>{t.sortOrder}</td>
-                  <td className={td}>
-                    <Link href={`/locations?typeId=${t.id}`} className="text-brand-dark hover:underline">{t.locationCount}</Link>
-                  </td>
-                  {canManage ? (
-                    <td className={`${td} text-right`}>
-                      <div className="flex justify-end gap-2">
-                        <LocationTypeModalButton
-                          label="Edit"
-                          icon="pencil"
-                          title={`Edit ${t.name}`}
-                          action={saveLocationTypeAction.bind(null, t.id)}
-                          initial={{ name: t.name, sortOrder: String(t.sortOrder) }}
-                          submitLabel="Save changes"
-                        />
-                        {t.locationCount === 0 ? (
-                          <ConfirmActionButton
-                            action={deleteLocationTypeAction.bind(null, t.id)}
-                            label="Delete"
-                            variant="danger"
-                            icon="trash-2"
-                            confirm={{ title: "Delete this location type?", message: <><span className="font-semibold text-ink">{t.name}</span> has no locations and will be removed.</>, confirmLabel: "Delete type", tone: "danger" }}
-                          />
-                        ) : null}
-                      </div>
-                    </td>
-                  ) : null}
-                </tr>
+                  </Fragment>
+                );
+              })}
+              {emptyTypes.map((t) => (
+                <Fragment key={`type-${t.id}`}>
+                  {typeHeader(t)}
+                  <tr className="border-t border-line">
+                    <td colSpan={colCount} className={`${td} text-muted`}>No locations of this type yet.</td>
+                  </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>
-        </section>
-      )}
+        )}
+      </section>
+      {allRows.length > 0 ? (
+        <Pagination page={page} pageCount={pageCount} hrefFor={hrefFor} total={allRows.length} pageSize={PAGE_SIZE} itemLabel="locations" />
+      ) : null}
     </div>
   );
 }

@@ -36,7 +36,7 @@ export function OutboundLeg({ leg, names }: { leg: ReservationLeg | undefined; n
     <section className="flex min-w-0 flex-1 flex-col gap-5">
       <h3 className="flex items-center gap-2 text-[15px] text-ink">
         <Icon name="route" size={18} />
-        {leg?.kind === "single" ? "Single transfer" : "Outbound transfer"}
+        {leg?.kind === "single" ? "Single transfer" : "Arrival transfer"}
       </h3>
       {leg ? (
         <>
@@ -54,7 +54,7 @@ export function OutboundLeg({ leg, names }: { leg: ReservationLeg | undefined; n
           </div>
         </>
       ) : (
-        <p className="text-[12px] leading-[1.5] text-muted">No outbound transfer for this reservation.</p>
+        <p className="text-[12px] leading-[1.5] text-muted">No arrival transfer for this reservation.</p>
       )}
     </section>
   );
@@ -69,7 +69,7 @@ export function DepartureLeg({ leg, names }: { leg: ReservationLeg | undefined; 
         Departure transfer
       </h3>
       <div className="flex gap-4">
-        <Field label="Departure flight time" value={formatLocal(leg?.flightAt)} />
+        <Field label="Flight departure time" value={formatLocal(leg?.flightAt)} />
         <Field label="Departure pickup time" value={formatLocal(leg?.pickupAt)} />
       </div>
       <Field label="Departure pickup" value={leg ? place(names, leg.pickupLocationId, leg.pickupAddress) : "-"} />

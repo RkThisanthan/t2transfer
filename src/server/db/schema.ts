@@ -365,6 +365,13 @@ export const ratePrices = mysqlTable(
   (t) => [primaryKey({ columns: [t.rateId, t.paxMax] })],
 );
 
+// Small admin settings stored as JSON text by key, e.g. "night_charge" (P1-RAT-04).
+export const settings = mysqlTable("settings", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  value: text("value").notNull(),
+  ...timestamps,
+});
+
 export type Rate = typeof rates.$inferSelect;
 export type Reservation = typeof reservations.$inferSelect;
 export type ReservationLeg = typeof reservationLegs.$inferSelect;

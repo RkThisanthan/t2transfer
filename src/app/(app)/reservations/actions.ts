@@ -7,9 +7,10 @@ import { requireUser } from "@/server/auth/guard";
 import { can, requirePermission } from "@/server/auth/permissions";
 import { getRequestMeta } from "@/server/auth/request-meta";
 import { priceBooking } from "@/server/rates/pricing";
-import { adminReservationSchema, LEGS_FOR_TRIP } from "@/server/reservations/input";
+import { adminReservationSchema, LEGS_FOR_TRIP, pastTimeErrors } from "@/server/reservations/input";
 import {
   createReservation,
+  getReservation,
   restoreReservation,
   softDeleteReservation,
   updateReservation,
@@ -58,6 +59,8 @@ export async function createReservationAction(_prev: ReservationFormState, formD
   const { out, values } = formToObject(formData);
   const parsed = adminReservationSchema.safeParse(out);
   if (!parsed.success) return { errors: errorMap(parsed.error), values, formError: "Check the highlighted fields." };
+  const past = pastTimeErrors(parsed.data);
+  if (Object.keys(past).length) return { errors: past, values, formError: "Journey times must be in the future." };
 
   const { id } = await createReservation(parsed.data, await actor(user.id));
   revalidatePath("/reservations");
@@ -69,6 +72,11 @@ export async function updateReservationAction(id: number, _prev: ReservationForm
   const { out, values } = formToObject(formData);
   const parsed = adminReservationSchema.safeParse(out);
   if (!parsed.success) return { errors: errorMap(parsed.error), values, formError: "Check the highlighted fields." };
+  // Times already saved may stay in the past; only new or changed times must be in the future.
+  const saved = await getReservation(id);
+  const previous = Object.fromEntries((saved?.legs ?? []).flatMap((l) => [[`${l.kind}.pickupAt`, l.pickupAt], [`${l.kind}.flightAt`, l.flightAt]]));
+  const past = pastTimeErrors(parsed.data, previous);
+  if (Object.keys(past).length) return { errors: past, values, formError: "Journey times must be in the future." };
 
   const ok = await updateReservation(id, parsed.data, await actor(user.id));
   if (!ok) return { values, formError: "This reservation no longer exists or was deleted." };
@@ -95,12 +103,16 @@ export type RateQuoteResult = {
   /** Transfer rates per leg ("arrival", "departure", "single"); missing legs could not be priced. */
   legRates: Record<string, number>;
   upgradeCost: number;
+  /** Night charge per leg; 0 when the transfer is outside the night window or has no time yet. */
+  nightCharges: Record<string, number>;
   messages: string[];
 };
 
 const quoteLeg = z.object({
   pickupLocationId: z.coerce.number().int().nonnegative().nullable(),
   dropLocationId: z.coerce.number().int().nonnegative().nullable(),
+  pickupAt: z.string().nullable(),
+  flightAt: z.string().nullable(),
 });
 const quoteRequest = z.object({
   tripType: z.enum(["arrival", "departure", "arrival_departure", "single"]),
@@ -117,11 +129,12 @@ export async function quoteReservationAction(request: z.input<typeof quoteReques
   if (!(await can(user, "reservations.create")) && !(await can(user, "reservations.edit"))) redirect("/forbidden");
 
   const parsed = quoteRequest.safeParse(request);
-  if (!parsed.success) return { ok: false, legRates: {}, upgradeCost: 0, messages: ["Check the trip type, passengers and vehicle."] };
+  if (!parsed.success) return { ok: false, legRates: {}, upgradeCost: 0, nightCharges: {}, messages: ["Check the trip type, passengers and vehicle."] };
   const q = parsed.data;
-  if (q.adults + q.children + q.babies < 1) return { ok: false, legRates: {}, upgradeCost: 0, messages: ["Enter the number of passengers first."] };
+  if (q.adults + q.children + q.babies < 1) return { ok: false, legRates: {}, upgradeCost: 0, nightCharges: {}, messages: ["Enter the number of passengers first."] };
 
-  const legs = Object.fromEntries(LEGS_FOR_TRIP[q.tripType].map((k) => [k, q.legs[k] ?? { pickupLocationId: null, dropLocationId: null }]));
+  const legs = Object.fromEntries(LEGS_FOR_TRIP[q.tripType].map((k) => [k, q.legs[k] ?? { pickupLocationId: null, dropLocationId: null, pickupAt: null, flightAt: null }]));
   const pricing = await priceBooking({ ...q, legs });
-  return { ok: pricing.complete, legRates: pricing.legRates as Record<string, number>, upgradeCost: pricing.upgradeCost, messages: pricing.missing };
+  const nightCharges = Object.fromEntries(LEGS_FOR_TRIP[q.tripType].map((k) => [k, pricing.nightCharges[k] ?? 0]));
+  return { ok: pricing.complete, legRates: pricing.legRates as Record<string, number>, upgradeCost: pricing.upgradeCost, nightCharges, messages: pricing.missing };
 }

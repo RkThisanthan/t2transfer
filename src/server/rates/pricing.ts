@@ -5,15 +5,25 @@
 // - Arrival + departure on the same route in opposite directions uses the round-trip rate when one exists,
 //   split equally over the two transfers.
 // - Business vehicle: the rate's Business surcharge is added as the vehicle upgrade cost.
-// - Night charges are not calculated (rule unknown) and stay 0 until staff set them.
+// - Night charge: the amount set on the Rates page for every transfer whose time is in the night window
+//   (arrival: flight landing time; departure / single: pickup time). It does not depend on the route.
+import { getNightCharge, nightChargeFor } from "./night-charge";
 import { findQuote, type Quote } from "./service";
 
-type LegLike = { pickupLocationId?: number | null; dropLocationId?: number | null };
+type LegLike = {
+  pickupLocationId?: number | null;
+  dropLocationId?: number | null;
+  /** Paris wall-clock times, used for the night charge. */
+  pickupAt?: string | null;
+  flightAt?: string | null;
+};
 type LegKind = "arrival" | "departure" | "single";
 
 export type PriceResult = {
   legRates: Partial<Record<LegKind, number>>;
   upgradeCost: number;
+  /** Night charge per transfer (only transfers in the night window). */
+  nightCharges: Partial<Record<LegKind, number>>;
   /** True when every transfer got a price. */
   complete: boolean;
   /** Human-readable reasons for transfers that could not be priced. */
@@ -32,8 +42,15 @@ export async function priceBooking(input: {
 }): Promise<PriceResult> {
   const passengers = input.adults + input.children + input.babies;
   const business = input.vehicleClass === "business";
-  const result: PriceResult = { legRates: {}, upgradeCost: 0, complete: true, missing: [], quotes: [] };
+  const result: PriceResult = { legRates: {}, upgradeCost: 0, nightCharges: {}, complete: true, missing: [], quotes: [] };
   const kinds = (Object.keys(input.legs) as LegKind[]).filter((k) => input.legs[k]);
+
+  const night = await getNightCharge();
+  for (const kind of kinds) {
+    const leg = input.legs[kind]!;
+    const charge = nightChargeFor(kind === "arrival" ? leg.flightAt ?? leg.pickupAt : leg.pickupAt, night);
+    if (charge > 0) result.nightCharges[kind] = charge;
+  }
 
   if (passengers > 24) {
     return { ...result, complete: false, missing: ["More than 24 passengers: price on request"] };

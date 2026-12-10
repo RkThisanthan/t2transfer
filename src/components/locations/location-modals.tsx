@@ -25,7 +25,7 @@ type Common = {
 };
 
 /** Where to go after saving, so the list re-renders with the success message. */
-function useAfterSave(base: "/locations" | "/locations?tab=types") {
+function useAfterSave(base: "/locations") {
   const router = useRouter();
   return (notice?: string) => {
     const sep = base.includes("?") ? "&" : "?";
@@ -65,7 +65,7 @@ export function LocationModalButton({ types, ...p }: Common & { types: { id: num
 /** "New location type" / "Edit" button that opens the type form in a modal (P1-LOC-01). */
 export function LocationTypeModalButton(p: Common) {
   const [open, setOpen] = useState(false);
-  const afterSave = useAfterSave("/locations?tab=types");
+  const afterSave = useAfterSave("/locations");
   return (
     <>
       <Trigger label={p.label} variant={p.variant} icon={p.icon} className={p.buttonClassName} onClick={() => setOpen(true)} />

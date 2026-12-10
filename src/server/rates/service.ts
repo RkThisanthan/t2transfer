@@ -9,7 +9,6 @@ import { locations, ratePrices, rates, RATE_TIERS, RATE_TRIP_TYPES, type Rate } 
 export type Tier = (typeof RATE_TIERS)[number];
 export type TripType = (typeof RATE_TRIP_TYPES)[number];
 export const TIER_LABEL = (t: number) => (t === 3 ? "1to3" : `${t}P`);
-export const TRIP_TYPE_LABELS: Record<TripType, string> = { one_way: "One way", round_trip: "Round trip" };
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -20,8 +19,9 @@ export const rateInput = z
   .object({
     pickupLocationId: z.coerce.number({ error: "Choose a pickup location" }).int().positive("Choose a pickup location"),
     dropLocationId: z.coerce.number({ error: "Choose a drop location" }).int().positive("Choose a drop location"),
-    tripType: z.enum(RATE_TRIP_TYPES, { error: "Choose one way or round trip" }),
     businessSurcharge: money.default(0),
+    /** Also save the round-trip rate for this route at 2 × the one-way prices. */
+    twoWay: z.boolean().default(false),
     /** tier → price; a missing or empty tier means "not offered" */
     prices: z.record(z.string(), money),
   })
@@ -42,9 +42,13 @@ export type RateRow = Rate & {
   pickupName: string;
   dropName: string;
   prices: Partial<Record<Tier, number>>;
+  /** The route also has a round-trip rate. */
+  hasTwoWay: boolean;
+  /** That round-trip rate (list only), shown under the one-way row. */
+  twoWayRate?: { businessSurcharge: number; prices: Partial<Record<Tier, number>> } | null;
 };
 
-export type RateFilters = { pickupId?: number; dropId?: number; tripType?: TripType; page?: number };
+export type RateFilters = { pickupId?: number; dropId?: number; page?: number };
 export const RATE_PAGE_SIZE = 20;
 
 const pickupLoc = alias(locations, "pickup_loc");
@@ -58,13 +62,12 @@ async function attachPrices<T extends Rate>(list: T[]): Promise<Array<T & { pric
   }));
 }
 
-/** P1-RAT-03: list with search by pickup and/or drop, newest routes grouped by pickup name. */
+/** P1-RAT-03: one-way rates (the ones staff edit), searchable by pickup and/or drop, sorted by route. */
 export async function listRates(filters: RateFilters) {
-  const where: SQL[] = [];
+  const where: SQL[] = [eq(rates.tripType, "one_way")];
   if (filters.pickupId) where.push(eq(rates.pickupLocationId, filters.pickupId));
   if (filters.dropId) where.push(eq(rates.dropLocationId, filters.dropId));
-  if (filters.tripType) where.push(eq(rates.tripType, filters.tripType));
-  const condition = where.length ? and(...where) : undefined;
+  const condition = and(...where);
 
   const [{ total }] = await db.select({ total: count() }).from(rates).where(condition);
   const pageCount = Math.max(1, Math.ceil(total / RATE_PAGE_SIZE));
@@ -76,11 +79,27 @@ export async function listRates(filters: RateFilters) {
     .innerJoin(pickupLoc, eq(pickupLoc.id, rates.pickupLocationId))
     .innerJoin(dropLoc, eq(dropLoc.id, rates.dropLocationId))
     .where(condition)
-    .orderBy(asc(pickupLoc.name), asc(dropLoc.name), asc(rates.tripType))
+    .orderBy(asc(pickupLoc.name), asc(dropLoc.name))
     .limit(RATE_PAGE_SIZE)
     .offset((page - 1) * RATE_PAGE_SIZE);
 
-  const items = await attachPrices(rows.map((r) => ({ ...r.rate, pickupName: r.pickupName, dropName: r.dropName })));
+  const pickups = [...new Set(rows.map((r) => r.rate.pickupLocationId))];
+  const returns = pickups.length
+    ? await attachPrices(await db.select().from(rates).where(and(eq(rates.tripType, "round_trip"), inArray(rates.pickupLocationId, pickups))))
+    : [];
+  const returnByRoute = new Map(returns.map((r) => [`${r.pickupLocationId}-${r.dropLocationId}`, r]));
+  const items = await attachPrices(
+    rows.map((r) => {
+      const back = returnByRoute.get(`${r.rate.pickupLocationId}-${r.rate.dropLocationId}`);
+      return {
+        ...r.rate,
+        pickupName: r.pickupName,
+        dropName: r.dropName,
+        hasTwoWay: Boolean(back),
+        twoWayRate: back ? { businessSurcharge: Number(back.businessSurcharge), prices: back.prices } : null,
+      };
+    }),
+  );
   return { items: items as RateRow[], total, page, pageCount };
 }
 
@@ -93,37 +112,79 @@ export async function getRate(id: number): Promise<RateRow | null> {
     .where(eq(rates.id, id))
     .limit(1);
   if (!row) return null;
-  const [withPrices] = await attachPrices([{ ...row.rate, pickupName: row.pickupName, dropName: row.dropName }]);
+  const hasTwoWay = (await findRateId(row.rate, "round_trip")) !== null;
+  const [withPrices] = await attachPrices([{ ...row.rate, pickupName: row.pickupName, dropName: row.dropName, hasTwoWay }]);
   return withPrices as RateRow;
 }
 
 // ---------------------------------------------------------------------------
 // Write
+// Staff only enter one-way prices. With "Two way" ticked, the round-trip rate for the same route is saved
+// automatically at double the prices and Business surcharge; unticked, the route's round-trip rate is removed.
 
-function priceRows(rateId: number, prices: Record<string, number>) {
-  return RATE_TIERS.map((tier) => ({ rateId, paxMax: tier, price: prices[String(tier)] ?? 0 })).filter((p) => p.price > 0);
+function priceRows(rateId: number, prices: Record<string, number>, factor = 1) {
+  return RATE_TIERS.map((tier) => ({ rateId, paxMax: tier, price: Math.round((prices[String(tier)] ?? 0) * factor * 100) / 100 })).filter((p) => p.price > 0);
 }
 
 const pricesForAudit = (prices: Record<string, number>) =>
   Object.fromEntries(RATE_TIERS.filter((t) => (prices[String(t)] ?? 0) > 0).map((t) => [TIER_LABEL(t), prices[String(t)]]));
 
-async function assertUniqueRoute(input: RateInput, exceptId?: number) {
-  const [dup] = await db
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Route = { pickupLocationId: number; dropLocationId: number };
+
+async function findRateId(route: Route, tripType: TripType, conn: Tx | typeof db = db) {
+  const [row] = await conn
     .select({ id: rates.id })
     .from(rates)
-    .where(and(eq(rates.pickupLocationId, input.pickupLocationId), eq(rates.dropLocationId, input.dropLocationId), eq(rates.tripType, input.tripType)))
+    .where(and(eq(rates.pickupLocationId, route.pickupLocationId), eq(rates.dropLocationId, route.dropLocationId), eq(rates.tripType, tripType)))
     .limit(1);
-  if (dup && dup.id !== exceptId) throw new RateError("_", "A rate for this route and trip type already exists. Edit that one instead.");
+  return row?.id ?? null;
+}
+
+async function assertUniqueRoute(input: RateInput, exceptId?: number) {
+  const dup = await findRateId(input, "one_way");
+  if (dup && dup !== exceptId) throw new RateError("_", "A rate for this route already exists. Edit that one instead.");
+}
+
+/** Creates, updates or removes the automatic round-trip rate (2 × one way) of a route. */
+async function syncTwoWay(tx: Tx, actor: Actor, route: Route, input: Pick<RateInput, "businessSurcharge" | "prices"> | null) {
+  const id = await findRateId(route, "round_trip", tx);
+  if (!input) {
+    if (!id) return;
+    await tx.delete(ratePrices).where(eq(ratePrices.rateId, id));
+    await tx.delete(rates).where(eq(rates.id, id));
+    await writeAudit(tx, actor, { action: "delete", type: "rate", id, old: { ...route, tripType: "round_trip" } });
+    return;
+  }
+  const values = { ...route, tripType: "round_trip" as const, businessSurcharge: Math.round(input.businessSurcharge * 200) / 100 };
+  let rateId = id;
+  if (rateId) {
+    await tx.update(rates).set(values).where(eq(rates.id, rateId));
+    await tx.delete(ratePrices).where(eq(ratePrices.rateId, rateId));
+  } else {
+    const [res] = await tx.insert(rates).values(values);
+    rateId = res.insertId;
+  }
+  const rows = priceRows(rateId, input.prices, 2);
+  if (rows.length) await tx.insert(ratePrices).values(rows);
+  await writeAudit(tx, actor, {
+    action: id ? "update" : "create",
+    type: "rate",
+    id: rateId,
+    new: { ...values, prices: Object.fromEntries(rows.map((r) => [TIER_LABEL(r.paxMax), r.price])), source: "automatic (2 × one way)" },
+  });
 }
 
 export async function createRate(input: RateInput, actor: Actor): Promise<number> {
   await assertUniqueRoute(input);
   return db.transaction(async (tx) => {
-    const { prices, ...route } = input;
-    const [res] = await tx.insert(rates).values(route);
+    const { prices, twoWay, ...rest } = input;
+    const values = { ...rest, tripType: "one_way" as const };
+    const [res] = await tx.insert(rates).values(values);
     const rows = priceRows(res.insertId, prices);
     if (rows.length) await tx.insert(ratePrices).values(rows);
-    await writeAudit(tx, actor, { action: "create", type: "rate", id: res.insertId, new: { ...route, prices: pricesForAudit(prices) } });
+    await writeAudit(tx, actor, { action: "create", type: "rate", id: res.insertId, new: { ...values, twoWay, prices: pricesForAudit(prices) } });
+    await syncTwoWay(tx, actor, rest, twoWay ? input : null);
     return res.insertId;
   });
 }
@@ -133,18 +194,24 @@ export async function updateRate(id: number, input: RateInput, actor: Actor): Pr
   if (!before) return false;
   await assertUniqueRoute(input, id);
   await db.transaction(async (tx) => {
-    const { prices, ...route } = input;
-    await tx.update(rates).set(route).where(eq(rates.id, id));
+    const { prices, twoWay, ...rest } = input;
+    const values = { ...rest, tripType: "one_way" as const };
+    await tx.update(rates).set(values).where(eq(rates.id, id));
     await tx.delete(ratePrices).where(eq(ratePrices.rateId, id));
     const rows = priceRows(id, prices);
     if (rows.length) await tx.insert(ratePrices).values(rows);
 
     const beforePrices = Object.fromEntries(Object.entries(before.prices).map(([k, v]) => [k, v as number]));
     const changes = diff(
-      { ...before, businessSurcharge: Number(before.businessSurcharge), prices: pricesForAudit(beforePrices) },
-      { ...route, prices: pricesForAudit(prices) },
+      { ...before, businessSurcharge: Number(before.businessSurcharge), twoWay: before.hasTwoWay, prices: pricesForAudit(beforePrices) },
+      { ...values, twoWay, prices: pricesForAudit(prices) },
     );
     if (Object.keys(changes.new).length) await writeAudit(tx, actor, { action: "update", type: "rate", id, old: changes.old, new: changes.new });
+
+    // Route changed: the old route's round trip goes, the new route gets its own.
+    const oldRoute = { pickupLocationId: before.pickupLocationId, dropLocationId: before.dropLocationId };
+    if (oldRoute.pickupLocationId !== rest.pickupLocationId || oldRoute.dropLocationId !== rest.dropLocationId) await syncTwoWay(tx, actor, oldRoute, null);
+    await syncTwoWay(tx, actor, rest, twoWay ? input : null);
   });
   return true;
 }
@@ -160,6 +227,7 @@ export async function deleteRate(id: number, actor: Actor): Promise<void> {
       id,
       old: { pickup: before.pickupName, drop: before.dropName, tripType: before.tripType, businessSurcharge: Number(before.businessSurcharge) },
     });
+    await syncTwoWay(tx, actor, { pickupLocationId: before.pickupLocationId, dropLocationId: before.dropLocationId }, null);
   });
 }
 

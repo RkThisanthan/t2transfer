@@ -25,7 +25,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   );
 }
 
-/** P1-RAT-01/02: route, trip type, Business surcharge and a price for every passenger tier. Lives in a modal. */
+/** P1-RAT-01/02: one-way route, Business surcharge and a price per passenger tier; "Two way" also saves 2 ×. Lives in a modal. */
 export function RateForm({
   action,
   initial,
@@ -79,20 +79,21 @@ export function RateForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="pickupLocationId" label="Pickup location" error={errors.pickupLocationId}>{locationSelect("pickupLocationId", "Select pickup location")}</Field>
         <Field id="dropLocationId" label="Drop location" error={errors.dropLocationId}>{locationSelect("dropLocationId", "Select drop location")}</Field>
-        <Field id="tripType" label="Trip" error={errors.tripType}>
-          <select {...props("tripType")}>
-            <option value="one_way">One way</option>
-            <option value="round_trip">Round trip</option>
-          </select>
-        </Field>
-        <Field id="businessSurcharge" label="Business surcharge (EUR)" error={errors.businessSurcharge}>
+        <Field id="businessSurcharge" label="Business surcharge, one way (EUR)" error={errors.businessSurcharge}>
           <input {...props("businessSurcharge")} type="number" min="0" step="0.01" inputMode="decimal" />
         </Field>
+        <label htmlFor="twoWay" className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 sm:mt-6">
+          <input id="twoWay" name="twoWay" type="checkbox" defaultChecked={values.twoWay === "on"} className="mt-0.5 size-4 accent-[var(--color-brand)]" />
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[13px] font-semibold text-ink">Two way</span>
+            <span className="text-[12px] text-muted">Also save the round trip automatically at double these prices.</span>
+          </span>
+        </label>
       </div>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-3 text-[12px] font-semibold text-ink">
-          Price per passenger group (EUR) <span className="font-normal text-muted">· leave empty if not offered</span>
+          One-way price per passenger group (EUR) <span className="font-normal text-muted">· leave empty if not offered</span>
         </legend>
         {errors.prices ? <p className="text-[12px] text-danger">{errors.prices}</p> : null}
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
