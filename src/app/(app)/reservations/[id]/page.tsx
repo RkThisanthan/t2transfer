@@ -4,6 +4,7 @@ import { DeleteReservationButton, RestoreReservationButton } from "@/components/
 import { DepartureLeg, OutboundLeg } from "@/components/reservations/leg-summary";
 import { StatusBadge } from "@/components/reservations/status-badge";
 import { ButtonLink } from "@/components/ui/button";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatInstant, formatMoney, PAYMENT_LABELS, SITE_NAMES, TRIP_LABELS, VEHICLE_LABELS } from "@/lib/format";
 import { can, requirePermission } from "@/server/auth/permissions";
 import { getLocationNames } from "@/server/reference-data";
@@ -19,8 +20,8 @@ const NOTICES: Record<string, string> = { created: "Reservation created.", saved
 function Item({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <dt className="text-[12px] text-muted">{label}</dt>
-      <dd className="text-[14px] leading-[1.5] font-medium break-words text-ink">{children}</dd>
+      <dt className="text-[11.5px] text-muted">{label}</dt>
+      <dd className="text-[13px] leading-[1.5] font-medium break-words text-ink">{children}</dd>
     </div>
   );
 }
@@ -28,7 +29,7 @@ function Item({ label, children }: { label: string; children: React.ReactNode })
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-line bg-white p-4 lg:p-6">
-      <h2 className="mb-5 text-[16px] text-ink">{title}</h2>
+      <h2 className="mb-5 text-[15px] text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -41,11 +42,10 @@ const fieldLabel = (key: string) =>
   key.startsWith("leg.") ? `${key.slice(4)} transfer` : key.replace(/([A-Z])/g, " $1").toLowerCase();
 
 // P1-RES-07: every field of the reservation, plus its audit history.
-export default async function ReservationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+export default async function ReservationPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("reservations.view");
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
-  const sp = await searchParams;
   const [r, names, history, canEdit, canDelete] = await Promise.all([
     getReservation(id, { includeDeleted: true }),
     getLocationNames(),
@@ -58,7 +58,6 @@ export default async function ReservationPage({ params, searchParams }: { params
   const who = (id: number | null) => (id ? userNames.get(id) ?? `User #${id}` : r.source === "api" ? "Website (Booking API)" : r.source === "legacy" ? "Old system" : "—");
 
   const deleted = Boolean(r.deletedAt);
-  const notice = Object.keys(NOTICES).find((k) => sp[k]);
   const legsTotal = r.legs.reduce((s, l) => s + Number(l.rate) + Number(l.nightCharge), 0);
 
   return (
@@ -66,8 +65,8 @@ export default async function ReservationPage({ params, searchParams }: { params
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-2">
           <p className="text-[11px] text-brand-dark">RESERVATION · ID {r.id}</p>
-          <h1 className="text-[28px] font-bold text-ink lg:text-[32px]">{r.reference}</h1>
-          <div className="flex flex-wrap items-center gap-3 text-[13px] text-muted">
+          <h1 className="text-[24px] font-bold text-ink lg:text-[28px]">{r.reference}</h1>
+          <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-muted">
             <StatusBadge status={r.status} deleted={deleted} />
             <span>{SITE_NAMES[r.site]}</span>
             <span>·</span>
@@ -84,8 +83,8 @@ export default async function ReservationPage({ params, searchParams }: { params
         </div>
       </div>
 
-      {notice ? <p role="status" className="rounded-lg border border-green-ink/30 bg-green-soft px-4 py-3 text-[13px] text-green-ink">{NOTICES[notice]}</p> : null}
-      {deleted ? <p className="rounded-lg border border-line bg-white px-4 py-3 text-[13px] text-muted">Deleted {formatInstant(r.deletedAt)}. Restore it to edit.</p> : null}
+      <NoticeToast messages={NOTICES} />
+      {deleted ? <p className="rounded-lg border border-line bg-white px-4 py-3 text-[12.5px] text-muted">Deleted {formatInstant(r.deletedAt)}. Restore it to edit.</p> : null}
 
       <Card title="Booking details">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -154,10 +153,10 @@ export default async function ReservationPage({ params, searchParams }: { params
             <Item label="Discount">− {formatMoney(r.discount)}</Item>
             <Item label="Payment method">{r.paymentMethod ? PAYMENT_LABELS[r.paymentMethod] : "Not set"}</Item>
             <Item label="Payment status">{r.paymentStatus === "paid" ? "Paid" : "Unpaid"}</Item>
-            <Item label={`Total (${r.currency})`}><span className="text-[18px] font-bold">{formatMoney(r.total, r.currency)}</span></Item>
+            <Item label={`Total (${r.currency})`}><span className="text-[17px] font-bold">{formatMoney(r.total, r.currency)}</span></Item>
           </dl>
           {r.source === "api" && legsTotal === 0 ? (
-            <p className="mt-4 text-[12px] text-muted">Website bookings are not priced yet: the rates module comes later in Phase 1. Set the rates by editing the reservation.</p>
+            <p className="mt-4 text-[11.5px] text-muted">Website bookings are not priced yet: the rates module comes later in Phase 1. Set the rates by editing the reservation.</p>
           ) : null}
         </Card>
         <Card title="Notes">
@@ -170,15 +169,15 @@ export default async function ReservationPage({ params, searchParams }: { params
 
       <Card title="History">
         {history.length === 0 ? (
-          <p className="text-[13px] text-muted">No recorded changes.</p>
+          <p className="text-[12.5px] text-muted">No recorded changes.</p>
         ) : (
           <ol className="flex flex-col divide-y divide-line">
             {history.map((h) => {
               const changed = h.action === "update" && h.newValues ? Object.keys(h.newValues).map(fieldLabel) : [];
               return (
                 <li key={h.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4">
-                  <span className="w-44 shrink-0 text-[13px] text-muted">{formatInstant(h.createdAt)}</span>
-                  <span className="text-[13px] text-ink">
+                  <span className="w-44 shrink-0 text-[12.5px] text-muted">{formatInstant(h.createdAt)}</span>
+                  <span className="text-[12.5px] text-ink">
                     <span className="font-semibold">{HISTORY_LABELS[h.action]}</span> by {h.userName ?? (h.apiClientName ? `website (${h.apiClientName})` : "system")}
                     {changed.length ? <span className="text-muted"> · {changed.join(", ")}</span> : null}
                   </span>

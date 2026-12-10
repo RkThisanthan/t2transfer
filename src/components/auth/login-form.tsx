@@ -7,11 +7,13 @@ import type { LoginState } from "@/lib/auth/login-schema";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icon } from "@/components/ui/icon";
 import { TextField } from "@/components/ui/text-field";
+import { useFormErrorToast } from "@/components/ui/toast";
 
 const initialState: LoginState = {};
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
+  useFormErrorToast(state);
   const [showPassword, setShowPassword] = useState(false);
 
   return (
@@ -70,12 +72,6 @@ export function LoginForm({ next }: { next?: string }) {
       </div>
 
       <Checkbox id="remember" name="remember" label="Remember Me" defaultChecked={state.remember} />
-
-      {state.formError ? (
-        <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-[13px] text-danger">
-          {state.formError}
-        </p>
-      ) : null}
 
       <button
         type="submit"

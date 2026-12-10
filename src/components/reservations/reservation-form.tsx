@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { quoteReservationAction, type ReservationFormState } from "@/app/(app)/reservations/actions";
 import { buttonClass } from "@/components/ui/button";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { toast, useFormErrorToast } from "@/components/ui/toast";
 import { PAYMENT_LABELS, SITE_NAMES, VEHICLE_LABELS, formatMoney } from "@/lib/format";
 import type { LocationGroup } from "@/server/reference-data";
 
@@ -39,10 +40,11 @@ const LEGS_FOR_TRIP: Record<string, ("arrival" | "departure" | "single")[]> = {
 };
 
 const control =
-  "h-[46px] w-full rounded-lg border bg-white px-3 text-[14px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "h-[46px] w-full rounded-lg border bg-white px-3 text-[13px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 export function ReservationForm({ action, initial, locationGroups, phoneCodes, submitLabel, cancelHref, confirmSave }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
+  useFormErrorToast(state);
   const formRef = useRef<HTMLFormElement>(null);
   const confirmedRef = useRef(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -90,7 +92,6 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
 
   // "Calculate from rates": asks the server for the current rates and fills the price fields; staff can still edit them.
   const [quoting, startQuote] = useTransition();
-  const [quoteNote, setQuoteNote] = useState<{ tone: "ok" | "warn"; lines: string[] } | null>(null);
   const calculateFromRates = () => {
     const form = formRef.current;
     if (!form) return;
@@ -129,11 +130,8 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
       const done = Object.keys(res.legRates).map((k) => `${k === "single" ? "Transfer" : k[0].toUpperCase() + k.slice(1)}: ${formatMoney(res.legRates[k])}`);
       if (Object.keys(res.legRates).length && res.upgradeCost) done.push(`Business surcharge: ${formatMoney(res.upgradeCost)}`);
       for (const [k, v] of Object.entries(res.nightCharges)) if (v > 0) done.push(`Night charge (${k === "single" ? "transfer" : k}): ${formatMoney(v)}`);
-      setQuoteNote(
-        res.ok
-          ? { tone: "ok", lines: [`Filled from current rates. ${done.join(" · ")}`] }
-          : { tone: "warn", lines: [...(done.length ? [`Filled: ${done.join(" · ")}`] : []), ...res.messages.map((m) => `Not priced — ${m}. Enter it by hand.`)] },
-      );
+      if (res.ok) toast("success", [`Filled from current rates. ${done.join(" · ")}`]);
+      else toast("warning", [...(done.length ? [`Filled: ${done.join(" · ")}`] : []), ...res.messages.map((m) => `Not priced — ${m}. Enter it by hand.`)]);
     });
   };
 
@@ -205,9 +203,6 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
             formRef.current?.requestSubmit();
           }}
         />
-      ) : null}
-      {state.formError ? (
-        <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{state.formError}</p>
       ) : null}
 
       <Card title="Booking">
@@ -339,16 +334,11 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
 
       <Card title="Price and payment">
         <div className="-mt-1 mb-5 flex flex-col gap-3 rounded-lg bg-canvas p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[12px] text-muted">Fills the transfer rates, the Business surcharge and the night charges from the Rates page, using the places, times, passengers and vehicle above.</p>
+          <p className="text-[11.5px] text-muted">Fills the transfer rates, the Business surcharge and the night charges from the Rates page, using the places, times, passengers and vehicle above.</p>
           <button type="button" onClick={calculateFromRates} disabled={quoting} className={buttonClass("secondary", "shrink-0")}>
             {quoting ? "Calculating…" : "Calculate from rates"}
           </button>
         </div>
-        {quoteNote ? (
-          <div role="status" className={`mb-5 rounded-lg border px-4 py-3 text-[13px] ${quoteNote.tone === "ok" ? "border-green-ink/30 bg-green-soft text-green-ink" : "border-pending-ink/30 bg-pending-soft text-pending-ink"}`}>
-            {quoteNote.lines.map((l) => <p key={l}>{l}</p>)}
-          </div>
-        ) : null}
         <Grid>
           <Field label="Vehicle upgrade cost (EUR)" name="upgradeCost" error={errors.upgradeCost}><input {...moneyField("upgradeCost")} /></Field>
           <Field label="Voucher code" name="voucherCode" error={errors.voucherCode}><input {...f("voucherCode")} /></Field>
@@ -366,11 +356,11 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
             </select>
           </Field>
           <div className="flex flex-col justify-end gap-2">
-            <span className="text-[12px] font-semibold text-ink">Total</span>
-            <output aria-live="polite" className="flex h-[46px] items-center rounded-lg bg-canvas px-3 text-[16px] font-bold text-ink">{formatMoney(total)}</output>
+            <span className="text-[11.5px] font-semibold text-ink">Total</span>
+            <output aria-live="polite" className="flex h-[46px] items-center rounded-lg bg-canvas px-3 text-[15px] font-bold text-ink">{formatMoney(total)}</output>
           </div>
         </Grid>
-        <p className="mt-3 text-[12px] text-muted">Total = transfer rates + night charges + upgrade − discount. It is recalculated on the server when you save.</p>
+        <p className="mt-3 text-[11.5px] text-muted">Total = transfer rates + night charges + upgrade − discount. It is recalculated on the server when you save.</p>
       </Card>
 
       <Card title="Notes and source">
@@ -404,8 +394,8 @@ function pickMoney(values: FormValues): FormValues {
 function Card({ title, children, error }: { title: string; children: React.ReactNode; error?: string }) {
   return (
     <section className="rounded-xl border border-line bg-white p-4 lg:p-6">
-      <h2 className="mb-5 text-[16px] text-ink">{title}</h2>
-      {error ? <p className="-mt-3 mb-4 text-[12px] text-danger">{error}</p> : null}
+      <h2 className="mb-5 text-[15px] text-ink">{title}</h2>
+      {error ? <p className="-mt-3 mb-4 text-[11.5px] text-danger">{error}</p> : null}
       {children}
     </section>
   );
@@ -418,13 +408,13 @@ function Grid({ children, cols = "lg:grid-cols-3" }: { children: React.ReactNode
 function Field({ label, name, error, required, hint, children }: { label: string; name: string; error?: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={name} className="text-[12px] font-semibold text-ink">
+      <label htmlFor={name} className="text-[11.5px] font-semibold text-ink">
         {label}
         {required ? <span className="text-danger"> *</span> : null}
         {hint ? <span className="font-normal text-muted"> · {hint}</span> : null}
       </label>
       {children}
-      {error ? <p id={`${name}-error`} className="text-[12px] text-danger">{error}</p> : null}
+      {error ? <p id={`${name}-error`} className="text-[11.5px] text-danger">{error}</p> : null}
     </div>
   );
 }

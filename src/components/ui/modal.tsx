@@ -44,14 +44,14 @@ export function Modal({ open, title, description, onClose, children, width = "ma
         <div className="flex flex-col gap-5 p-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-1.5">
-              <h2 id="modal-title" className="text-[18px] font-bold">{title}</h2>
-              {description ? <div className="text-[13px] leading-[1.5] text-muted">{description}</div> : null}
+              <h2 id="modal-title" className="text-[17px] font-bold">{title}</h2>
+              {description ? <div className="text-[12.5px] leading-[1.5] text-muted">{description}</div> : null}
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="-mt-1 -mr-2 flex size-9 shrink-0 items-center justify-center rounded-md text-[20px] text-muted hover:bg-canvas hover:text-ink"
+              className="-mt-1 -mr-2 flex size-9 shrink-0 items-center justify-center rounded-md text-[18px] text-muted hover:bg-canvas hover:text-ink"
             >
               ×
             </button>

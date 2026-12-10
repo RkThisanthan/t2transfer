@@ -12,7 +12,7 @@ export function TextField({ id, label, error, trailing, className, ...inputProps
   const errorId = error ? `${id}-error` : undefined;
   return (
     <div className="flex w-full flex-col gap-2">
-      <label htmlFor={id} className="text-[12px] font-semibold text-ink">
+      <label htmlFor={id} className="text-[11.5px] font-semibold text-ink">
         {label}
       </label>
       <div
@@ -24,13 +24,13 @@ export function TextField({ id, label, error, trailing, className, ...inputProps
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId}
-          className={`min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted ${className ?? ""}`}
+          className={`min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-muted ${className ?? ""}`}
           {...inputProps}
         />
         {trailing}
       </div>
       {error ? (
-        <p id={errorId} className="text-[12px] text-danger">
+        <p id={errorId} className="text-[11.5px] text-danger">
           {error}
         </p>
       ) : null}

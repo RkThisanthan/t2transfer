@@ -101,11 +101,11 @@ export function RateModalButton({
 function Route({ pickup, drop }: { pickup: string; drop: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <p className="flex items-center gap-2.5 text-[15px] leading-[1.5] font-semibold text-ink">
+      <p className="flex items-center gap-2.5 text-[14px] leading-[1.5] font-semibold text-ink">
         <Icon name="plane-landing-17" size={17} />
         <span className="min-w-0 break-words">{pickup}</span>
       </p>
-      <p className="flex items-center gap-2.5 text-[15px] leading-[1.5] font-semibold text-ink">
+      <p className="flex items-center gap-2.5 text-[14px] leading-[1.5] font-semibold text-ink">
         <Icon name="map-pin-17" size={17} />
         <span className="min-w-0 break-words">{drop}</span>
       </p>
@@ -117,7 +117,7 @@ function Overview({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
       <p className="text-[11px] text-muted">{label}</p>
-      <p className="text-[14px] font-semibold text-ink">{value}</p>
+      <p className="text-[13px] font-semibold text-ink">{value}</p>
     </div>
   );
 }
@@ -142,7 +142,7 @@ export function RateCard({
   const twoWay = rate.hasTwoWay ? "Yes (× 2)" : "No";
 
   return (
-    <article className="flex flex-col gap-6 rounded-xl border border-line bg-white p-4 lg:p-6">
+    <article className="flex flex-col rounded-xl border border-line bg-white p-4 lg:p-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-7">
         <Route pickup={rate.pickupName} drop={rate.dropName} />
 
@@ -157,7 +157,7 @@ export function RateCard({
 
         <div className="flex flex-wrap items-center gap-2">
           {open ? (
-            <button type="button" onClick={() => setOpen(false)} aria-expanded="true" className="flex h-11 items-center gap-2 px-2 text-[12px] font-semibold text-brand-dark">
+            <button type="button" onClick={() => setOpen(false)} aria-expanded="true" className="flex h-11 items-center gap-2 px-2 text-[11.5px] font-semibold text-brand-dark">
               Hide rates
               <Icon name="chevron-up" size={16} />
             </button>
@@ -200,14 +200,18 @@ export function RateCard({
         </div>
       </div>
 
-      {open ? (
-        <>
-          <div aria-hidden="true" className="h-px bg-line" />
+      {/* Always rendered so it can slide open and closed (grid rows 0fr ↔ 1fr); inert while closed. */}
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+        inert={!open}
+      >
+        <div className="flex min-h-0 flex-col gap-6 overflow-hidden">
+          <div aria-hidden="true" className="mt-6 h-px bg-line" />
           {/* One-way row and, below it, the automatic two-way row (2 ×), like the old rates table. */}
           <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-            <table className="w-full min-w-[1100px] border-collapse text-right text-[14px] text-ink">
+            <table className="w-full min-w-[1100px] border-collapse text-right text-[13px] text-ink">
               <thead>
-                <tr className="text-[12px] text-muted">
+                <tr className="text-[11.5px] text-muted">
                   <th scope="col" className="sticky left-0 bg-white py-2 pr-4 text-left font-medium">Trip</th>
                   <th scope="col" className="bg-brand-soft px-2 py-2 font-medium text-brand-dark">Business</th>
                   {TIERS.map((t) => <th key={t} scope="col" className="px-2 py-2 font-medium">{tierLabel(t)}</th>)}
@@ -219,7 +223,7 @@ export function RateCard({
                   ...(rate.twoWay ? [{ label: "Two way", business: rate.twoWay.businessSurcharge, prices: rate.twoWay.prices }] : []),
                 ].map((row) => (
                   <tr key={row.label} className="border-t border-line">
-                    <th scope="row" className="sticky left-0 bg-white py-3 pr-4 text-left text-[13px] font-semibold whitespace-nowrap">{row.label}</th>
+                    <th scope="row" className="sticky left-0 bg-white py-3 pr-4 text-left text-[12.5px] font-semibold whitespace-nowrap">{row.label}</th>
                     <td className="bg-brand-soft px-2 py-3">{fmt(row.business)}</td>
                     {TIERS.map((t) => (
                       <td key={t} className="px-2 py-3">{row.prices[t] ? fmt(row.prices[t]!) : <span className="text-muted">—</span>}</td>
@@ -229,9 +233,9 @@ export function RateCard({
               </tbody>
             </table>
           </div>
-          {!rate.twoWay ? <p className="text-[12px] text-muted">No two-way rate for this route. Tick “Two way” in Edit to add it at double the price.</p> : null}
-        </>
-      ) : null}
+          {!rate.twoWay ? <p className="text-[11.5px] text-muted">No two-way rate for this route. Tick “Two way” in Edit to add it at double the price.</p> : null}
+        </div>
+      </div>
     </article>
   );
 }

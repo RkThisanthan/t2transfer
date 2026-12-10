@@ -5,7 +5,7 @@ type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { id:
 // 18px checkbox, 4px radius, #dfe6ed border; checked state uses the brand blue.
 export function Checkbox({ id, label, ...props }: CheckboxProps) {
   return (
-    <label htmlFor={id} className="inline-flex cursor-pointer items-center self-start gap-[9px] text-[13px] text-ink">
+    <label htmlFor={id} className="inline-flex cursor-pointer items-center self-start gap-[9px] text-[12.5px] text-ink">
       <span className="relative inline-flex size-[18px] shrink-0">
         <input
           id={id}

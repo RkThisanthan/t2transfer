@@ -3,23 +3,24 @@
 import { useActionState, useEffect, useRef } from "react";
 import type { SimpleFormState } from "@/app/(app)/locations/actions";
 import { buttonClass } from "@/components/ui/button";
+import { useFormErrorToast } from "@/components/ui/toast";
 
 type Action = (prev: SimpleFormState, formData: FormData) => Promise<SimpleFormState>;
 
 /** Cancel closes the modal; a successful save calls onDone (close + refresh the list). */
 export type ModalHandlers = { onCancel: () => void; onDone: (notice?: string) => void };
 
-const control = "h-[46px] w-full rounded-lg border bg-white px-3 text-[14px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20";
+const control = "h-[46px] w-full rounded-lg border bg-white px-3 text-[13px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={id} className="text-[12px] font-semibold text-ink">
+      <label htmlFor={id} className="text-[11.5px] font-semibold text-ink">
         {label}
         {hint ? <span className="font-normal text-muted"> · {hint}</span> : null}
       </label>
       {children}
-      {error ? <p id={`${id}-error`} className="text-[12px] text-danger">{error}</p> : null}
+      {error ? <p id={`${id}-error`} className="text-[11.5px] text-danger">{error}</p> : null}
     </div>
   );
 }
@@ -46,10 +47,10 @@ function Shell({
       modal.onDone(state.notice);
     }
   }, [state, modal]);
+  useFormErrorToast(state);
 
   return (
     <>
-      {state.formError ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{state.formError}</p> : null}
       {children}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={modal.onCancel} className={buttonClass("secondary")}>Cancel</button>

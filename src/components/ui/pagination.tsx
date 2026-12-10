@@ -25,7 +25,7 @@ function pageWindow(page: number, pageCount: number): Array<number | "gap"> {
 
 // Figma "Pagination" (5:4039): "Page X of Y", First / page numbers / Next / Last.
 export function Pagination({ page, pageCount, hrefFor, total, pageSize, itemLabel = "reservations" }: Props) {
-  const base = "flex h-9 min-w-9 items-center justify-center rounded-md border px-3 text-[12px] font-semibold";
+  const base = "flex h-9 min-w-9 items-center justify-center rounded-md border px-3 text-[11.5px] font-semibold";
   const link = `${base} border-line bg-white text-brand-dark hover:bg-brand-soft`;
   const disabled = `${base} border-line bg-white text-muted`;
   const from = total && pageSize ? Math.min(total, (page - 1) * pageSize + 1) : 0;
@@ -33,7 +33,7 @@ export function Pagination({ page, pageCount, hrefFor, total, pageSize, itemLabe
 
   return (
     <nav aria-label="Pagination" className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-[13px] text-muted">
+      <p className="text-[12.5px] text-muted">
         Page <span className="font-semibold text-ink">{page}</span> of <span className="font-semibold text-ink">{pageCount}</span>
         {total !== undefined && pageSize ? (
           <span>
@@ -46,7 +46,7 @@ export function Pagination({ page, pageCount, hrefFor, total, pageSize, itemLabe
         {page > 1 ? <Link href={hrefFor(1)} className={link}>First</Link> : <span className={disabled}>First</span>}
         {pageWindow(page, pageCount).map((p, i) =>
           p === "gap" ? (
-            <span key={`gap-${i}`} aria-hidden="true" className="flex h-9 items-center px-1 text-[12px] text-muted">…</span>
+            <span key={`gap-${i}`} aria-hidden="true" className="flex h-9 items-center px-1 text-[11.5px] text-muted">…</span>
           ) : p === page ? (
             <span key={p} aria-current="page" className={`${base} border-brand bg-brand text-white`}>{p}</span>
           ) : (
