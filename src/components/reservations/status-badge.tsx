@@ -1,10 +1,11 @@
 import type { Reservation } from "@/server/db/schema";
 
 // Figma "Pending status" pill (5:3978); confirmed/cancelled/deleted follow the same shape.
+// Client request: pending = red, confirmed = green; cancelled is grey so it is not confused with pending.
 const STYLES = {
-  pending: "bg-pending-soft text-pending-ink",
+  pending: "bg-danger-soft text-danger-ink",
   confirmed: "bg-green-soft text-green-ink",
-  cancelled: "bg-danger-soft text-danger-ink",
+  cancelled: "bg-line text-ink",
   deleted: "bg-canvas text-muted",
 } as const;
 

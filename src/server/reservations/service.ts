@@ -126,7 +126,7 @@ export async function createReservation(input: AdminReservationInput, actor: Act
 /** Booking API: same as create, but status/prices/payment are set by the server, not the caller. */
 /** Legs that belong to the booking's trip type (a caller may send extra ones). */
 function activeLegs(input: { tripType: AdminReservationInput["tripType"] } & Partial<Record<LegKind, object | undefined>>) {
-  return Object.fromEntries(LEGS_FOR_TRIP[input.tripType].map((k) => [k, input[k]])) as Partial<Record<LegKind, { pickupLocationId?: number | null; dropLocationId?: number | null }>>;
+  return Object.fromEntries(LEGS_FOR_TRIP[input.tripType].map((k) => [k, input[k]])) as Partial<Record<LegKind, { pickupLocationId?: number | null; dropLocationId?: number | null; pickupAt?: string | null; flightAt?: string | null }>>;
 }
 
 /**
@@ -137,7 +137,7 @@ function activeLegs(input: { tripType: AdminReservationInput["tripType"] } & Par
 export async function createPublicBooking(input: PublicBookingInput, site: Reservation["site"], actor: Actor) {
   const pricing = await priceBooking({ ...input, legs: activeLegs(input) });
   const withPrice = <T extends object>(kind: LegKind, leg: T | undefined) =>
-    leg ? { ...leg, rate: pricing.legRates[kind] ?? 0, nightCharge: 0, vatRate: 0 } : undefined;
+    leg ? { ...leg, rate: pricing.legRates[kind] ?? 0, nightCharge: pricing.nightCharges[kind] ?? 0, vatRate: 0 } : undefined;
   return createReservation(
     {
       ...input,

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { LocationModalButton } from "@/components/locations/location-modals";
+import { NightChargeCard } from "@/components/rates/night-charge-card";
 import { RateCard, RateModalButton } from "@/components/rates/rate-card";
 import { buttonClass } from "@/components/ui/button";
 import { FilterAccordion } from "@/components/ui/filter-accordion";
@@ -9,12 +10,12 @@ import { Icon } from "@/components/ui/icon";
 import { PageIntro } from "@/components/ui/page-intro";
 import { Pagination } from "@/components/ui/pagination";
 import { can, requirePermission } from "@/server/auth/permissions";
-import { RATE_TRIP_TYPES } from "@/server/db/schema";
 import { listLocationTypes } from "@/server/locations/service";
 import { getLocationGroups } from "@/server/reference-data";
+import { getNightCharge } from "@/server/rates/night-charge";
 import { listRates, RATE_PAGE_SIZE, type RateFilters } from "@/server/rates/service";
 import { saveLocationAction } from "../locations/actions";
-import { deleteRateAction, saveRateAction } from "./actions";
+import { deleteRateAction, saveNightChargeAction, saveRateAction } from "./actions";
 
 export const metadata: Metadata = { title: "Rates" };
 
@@ -25,6 +26,7 @@ const NOTICES: Record<string, string> = {
   created: "Rate created.",
   saved: "Rate saved.",
   deleted: "Rate deleted.",
+  "night-saved": "Night charge saved. It applies to new prices from now on; existing bookings keep theirs.",
 };
 
 const fieldBox =
@@ -34,29 +36,27 @@ const fieldBox =
 export default async function RatesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requirePermission("rates.view");
   const sp = await searchParams;
-  const tripType = one(sp.tripType);
   const filters: RateFilters = {
     pickupId: Number(one(sp.pickupId)) || undefined,
     dropId: Number(one(sp.dropId)) || undefined,
-    tripType: (RATE_TRIP_TYPES as readonly string[]).includes(tripType ?? "") ? (tripType as RateFilters["tripType"]) : undefined,
     page: Number(one(sp.page)) || 1,
   };
 
-  const [canManage, canManageLocations, groups, types, result] = await Promise.all([
+  const [canManage, canManageLocations, groups, types, result, night] = await Promise.all([
     can(user, "rates.manage"),
     can(user, "locations.manage"),
     getLocationGroups(),
     listLocationTypes(),
     listRates(filters),
+    getNightCharge(),
   ]);
 
   const notice = NOTICES[one(sp.notice) ?? ""];
-  const activeCount = [filters.pickupId, filters.dropId, filters.tripType].filter(Boolean).length;
+  const activeCount = [filters.pickupId, filters.dropId].filter(Boolean).length;
   const hrefFor = (p: number) => {
     const params = new URLSearchParams();
     if (filters.pickupId) params.set("pickupId", String(filters.pickupId));
     if (filters.dropId) params.set("dropId", String(filters.dropId));
-    if (filters.tripType) params.set("tripType", filters.tripType);
     params.set("page", String(p));
     return `/rates?${params}`;
   };
@@ -98,7 +98,7 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
                 className="w-full sm:w-auto"
                 title="New rate"
                 action={saveRateAction.bind(null, null)}
-                initial={{ tripType: "one_way", businessSurcharge: "0" }}
+                initial={{ businessSurcharge: "0", twoWay: "on" }}
                 submitLabel="Create rate"
                 locationGroups={groups}
               />
@@ -109,8 +109,10 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
 
       {notice ? <p role="status" className="rounded-lg border border-green-ink/30 bg-green-soft px-4 py-3 text-[13px] text-green-ink">{notice}</p> : null}
 
+      <NightChargeCard value={night} canManage={canManage} action={saveNightChargeAction} />
+
       <FilterAccordion key={JSON.stringify({ ...filters, page: undefined })} title="Find a route" activeCount={activeCount}>
-        <Form action="/rates" scroll={false} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_200px_auto] lg:items-end">
+        <Form action="/rates" scroll={false} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
           <div className="flex flex-col gap-2">
             <label htmlFor="pickupId" className="text-[12px] font-semibold text-ink">Pickup location</label>
             {locationSelect("pickupId", filters.pickupId, "Select pickup location")}
@@ -118,14 +120,6 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
           <div className="flex flex-col gap-2">
             <label htmlFor="dropId" className="text-[12px] font-semibold text-ink">Drop location</label>
             {locationSelect("dropId", filters.dropId, "Select drop location")}
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="tripType" className="text-[12px] font-semibold text-ink">Trip</label>
-            <select id="tripType" name="tripType" defaultValue={filters.tripType ?? ""} className={fieldBox}>
-              <option value="">All</option>
-              <option value="one_way">One way</option>
-              <option value="round_trip">Round trip</option>
-            </select>
           </div>
           <div className="flex gap-2">
             <button type="submit" className={buttonClass("primary", "flex-1 lg:flex-none")}>
@@ -139,7 +133,6 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
 
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-[18px] text-ink">Route rates</h2>
-        <p className="text-[12px] text-muted">Business surcharge, 1to3 and every passenger tier up to 24P (EUR)</p>
       </div>
 
       {result.items.length === 0 ? (
@@ -158,7 +151,8 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
                 id: r.id,
                 pickupName: r.pickupName,
                 dropName: r.dropName,
-                tripType: r.tripType,
+                hasTwoWay: r.hasTwoWay,
+                twoWay: r.twoWayRate ?? null,
                 businessSurcharge: Number(r.businessSurcharge),
                 prices: r.prices,
                 pickupLocationId: r.pickupLocationId,

@@ -113,9 +113,9 @@ export async function deleteLocationTypeAction(id: number) {
   try {
     await deleteLocationType(id, await actor(user.id));
   } catch (err) {
-    if (err instanceof LocationError) redirect(`/locations?tab=types&error=${encodeURIComponent(err.message)}`);
+    if (err instanceof LocationError) redirect(`/locations?error=${encodeURIComponent(err.message)}`);
     throw err;
   }
   refresh();
-  redirect("/locations?tab=types&notice=type-deleted");
+  redirect("/locations?notice=type-deleted");
 }

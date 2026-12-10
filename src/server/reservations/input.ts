@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { minuteKey, parisNow } from "@/lib/paris-time";
 import {
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -44,7 +45,6 @@ const legSchema = z.object({
   nightCharge: amount.default(0),
   vatRate: z.coerce.number().min(0, "Cannot be negative").max(30, "At most 30%").default(0),
 });
-export type LegInput = z.infer<typeof legSchema>;
 
 const baseSchema = z.object({
   site: z.enum(SITES, { error: "Choose a site" }),
@@ -126,4 +126,28 @@ function checkLegs(
     if (kind !== "arrival" && !leg.pickupAt)
       ctx.addIssue({ code: "custom", path: [...path, "pickupAt"], message: "Enter the pickup date and time" });
   }
+}
+
+/**
+ * Journey times must be in the future (Paris time). On edit, `previous` holds the saved times: a time that was
+ * not changed is accepted even if it is now in the past, so old bookings can still be edited.
+ * Returns errors keyed like the form fields ("arrival.flightAt").
+ */
+export function pastTimeErrors(
+  data: { tripType: (typeof TRIP_TYPES)[number]; arrival?: LegShape; departure?: LegShape; single?: LegShape },
+  previous: Record<string, string | null | undefined> = {},
+): Record<string, string> {
+  const now = parisNow();
+  const errors: Record<string, string> = {};
+  for (const kind of LEGS_FOR_TRIP[data.tripType]) {
+    for (const field of ["pickupAt", "flightAt"] as const) {
+      const value = data[kind]?.[field];
+      if (!value) continue;
+      const key = `${kind}.${field}`;
+      const before = previous[key];
+      if (before && minuteKey(before) === minuteKey(value)) continue;
+      if (minuteKey(value) <= now) errors[key] = "Choose a date and time in the future";
+    }
+  }
+  return errors;
 }

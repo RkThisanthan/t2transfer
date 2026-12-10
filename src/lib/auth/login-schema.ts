@@ -6,8 +6,6 @@ export const loginSchema = z.object({
   remember: z.boolean(),
 });
 
-export type LoginInput = z.infer<typeof loginSchema>;
-
 export type LoginState = {
   fieldErrors?: Partial<Record<"username" | "password", string>>;
   formError?: string;

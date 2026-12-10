@@ -16,7 +16,9 @@ export type RateCardData = {
   id: number;
   pickupName: string;
   dropName: string;
-  tripType: "one_way" | "round_trip";
+  hasTwoWay: boolean;
+  /** Round-trip prices (2 × one way), shown as the second row. */
+  twoWay: { businessSurcharge: number; prices: Partial<Record<number, number>> } | null;
   businessSurcharge: number;
   prices: Partial<Record<number, number>>;
   pickupLocationId: number;
@@ -25,7 +27,6 @@ export type RateCardData = {
 
 const TIERS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
 const tierLabel = (t: number) => (t === 3 ? "1to3" : `${t}P`);
-const TRIP_LABEL = { one_way: "One way", round_trip: "Round trip" } as const;
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /** "80–270" over the 4P–24P tiers that have a price. */
@@ -41,7 +42,7 @@ export function rateFormValues(r: RateCardData): Record<string, string> {
   const values: Record<string, string> = {
     pickupLocationId: String(r.pickupLocationId),
     dropLocationId: String(r.dropLocationId),
-    tripType: r.tripType,
+    twoWay: r.hasTwoWay ? "on" : "",
     businessSurcharge: String(r.businessSurcharge),
   };
   for (const t of TIERS) if ((r.prices[t] ?? 0) > 0) values[`price_${t}`] = String(r.prices[t]);
@@ -138,7 +139,7 @@ export function RateCard({
   locationGroups: LocationGroup[];
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const trip = TRIP_LABEL[rate.tripType];
+  const twoWay = rate.hasTwoWay ? "Yes (× 2)" : "No";
 
   return (
     <article className="flex flex-col gap-6 rounded-xl border border-line bg-white p-4 lg:p-6">
@@ -150,7 +151,7 @@ export function RateCard({
             <Overview label="Business" value={fmt(rate.businessSurcharge)} />
             <Overview label="1to3" value={rate.prices[3] ? fmt(rate.prices[3]) : "—"} />
             <Overview label="4P–24P" value={range(rate.prices)} />
-            <Overview label="Trip" value={trip} />
+            <Overview label="Two way" value={twoWay} />
           </div>
         ) : null}
 
@@ -186,8 +187,8 @@ export function RateCard({
                   title: "Delete this rate?",
                   message: (
                     <>
-                      The {trip.toLowerCase()} rate from <span className="font-semibold text-ink">{rate.pickupName}</span> to{" "}
-                      <span className="font-semibold text-ink">{rate.dropName}</span> will be removed. Bookings already made keep their prices.
+                      The rate from <span className="font-semibold text-ink">{rate.pickupName}</span> to{" "}
+                      <span className="font-semibold text-ink">{rate.dropName}</span> will be removed{rate.hasTwoWay ? ", with its two-way rate" : ""}. Bookings already made keep their prices.
                     </>
                   ),
                   confirmLabel: "Delete rate",
@@ -202,22 +203,33 @@ export function RateCard({
       {open ? (
         <>
           <div aria-hidden="true" className="h-px bg-line" />
-          <dl className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-            <div className="flex flex-col gap-2 rounded-lg bg-brand-soft p-3.5">
-              <dt className="text-[12px] font-medium text-brand-dark">Business</dt>
-              <dd className="text-[20px] text-ink">{fmt(rate.businessSurcharge)}</dd>
-            </div>
-            {TIERS.map((t) => (
-              <div key={t} className="flex flex-col gap-2 rounded-lg bg-canvas p-3.5">
-                <dt className="text-[12px] font-medium text-muted">{tierLabel(t)}</dt>
-                <dd className="text-[20px] text-ink">{rate.prices[t] ? fmt(rate.prices[t]) : <span className="text-muted">—</span>}</dd>
-              </div>
-            ))}
-            <div className="flex flex-col gap-2 rounded-lg bg-green-soft p-3.5 text-green-ink">
-              <dt className="text-[12px]">Trip</dt>
-              <dd className="text-[20px]">{trip}</dd>
-            </div>
-          </dl>
+          {/* One-way row and, below it, the automatic two-way row (2 ×), like the old rates table. */}
+          <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+            <table className="w-full min-w-[1100px] border-collapse text-right text-[14px] text-ink">
+              <thead>
+                <tr className="text-[12px] text-muted">
+                  <th scope="col" className="sticky left-0 bg-white py-2 pr-4 text-left font-medium">Trip</th>
+                  <th scope="col" className="bg-brand-soft px-2 py-2 font-medium text-brand-dark">Business</th>
+                  {TIERS.map((t) => <th key={t} scope="col" className="px-2 py-2 font-medium">{tierLabel(t)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: "One way", business: rate.businessSurcharge, prices: rate.prices },
+                  ...(rate.twoWay ? [{ label: "Two way", business: rate.twoWay.businessSurcharge, prices: rate.twoWay.prices }] : []),
+                ].map((row) => (
+                  <tr key={row.label} className="border-t border-line">
+                    <th scope="row" className="sticky left-0 bg-white py-3 pr-4 text-left text-[13px] font-semibold whitespace-nowrap">{row.label}</th>
+                    <td className="bg-brand-soft px-2 py-3">{fmt(row.business)}</td>
+                    {TIERS.map((t) => (
+                      <td key={t} className="px-2 py-3">{row.prices[t] ? fmt(row.prices[t]!) : <span className="text-muted">—</span>}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!rate.twoWay ? <p className="text-[12px] text-muted">No two-way rate for this route. Tick “Two way” in Edit to add it at double the price.</p> : null}
         </>
       ) : null}
     </article>

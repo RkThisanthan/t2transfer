@@ -5,7 +5,8 @@ import { useActionState, useMemo, useRef, useState, useTransition } from "react"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { quoteReservationAction, type ReservationFormState } from "@/app/(app)/reservations/actions";
 import { buttonClass } from "@/components/ui/button";
-import { PAYMENT_LABELS, SITE_NAMES, TRIP_LABELS, VEHICLE_LABELS, formatMoney } from "@/lib/format";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { PAYMENT_LABELS, SITE_NAMES, VEHICLE_LABELS, formatMoney } from "@/lib/format";
 import type { LocationGroup } from "@/server/reference-data";
 
 export type FormValues = Record<string, string>;
@@ -21,6 +22,14 @@ type Props = {
   /** When set, saving asks for confirmation first (used on the edit page). */
   confirmSave?: { title: string; message: string; confirmLabel: string };
 };
+
+// Staff choose "One way" (then arrival, departure or other) or "Both ways" (arrival + departure).
+// The stored trip type stays one of the four legacy values.
+const ONE_WAY_KINDS = [
+  ["arrival", "Arrival (from the airport)"],
+  ["departure", "Departure (to the airport)"],
+  ["single", "Other transfer"],
+] as const;
 
 const LEGS_FOR_TRIP: Record<string, ("arrival" | "departure" | "single")[]> = {
   arrival: ["arrival"],
@@ -40,6 +49,37 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
   const values = state.values ?? initial;
   const errors = state.errors ?? {};
   const [tripType, setTripType] = useState(values.tripType || "arrival");
+  const bothWays = tripType === "arrival_departure";
+  // Remembers the one-way choice, so switching to Both ways and back restores it.
+  const [oneWayKind, setOneWayKind] = useState(bothWays ? "arrival" : tripType);
+  // Departure fields pre-filled as the reverse of the arrival when switching to Both ways.
+  const [prefill, setPrefill] = useState<FormValues>({});
+  const [prefillFor, setPrefillFor] = useState(state);
+  if (prefillFor !== state) {
+    // A new server result shows exactly what was submitted.
+    setPrefillFor(state);
+    setPrefill({});
+  }
+
+  const chooseWays = (ways: string) => {
+    if (ways !== "both") return setTripType(oneWayKind);
+    const form = formRef.current;
+    if (form) {
+      const data = new FormData(form);
+      const val = (k: string) => String(data.get(k) ?? "");
+      const next: FormValues = {};
+      // Return journey: pick up where the arrival dropped off, and drop where it picked up.
+      const pairs: [string, string][] = [
+        ["departure.pickupLocationId", "arrival.dropLocationId"],
+        ["departure.pickupAddress", "arrival.dropAddress"],
+        ["departure.dropLocationId", "arrival.pickupLocationId"],
+        ["departure.dropAddress", "arrival.pickupAddress"],
+      ];
+      for (const [to, from] of pairs) if (!values[to] && val(from)) next[to] = val(from);
+      setPrefill(next);
+    }
+    setTripType("arrival_departure");
+  };
   const [money, setMoney] = useState<FormValues>(() => pickMoney(values));
 
   const total = useMemo(() => {
@@ -57,7 +97,15 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
     const data = new FormData(form);
     const val = (k: string) => String(data.get(k) ?? "");
     const legs = Object.fromEntries(
-      (LEGS_FOR_TRIP[tripType] ?? []).map((k) => [k, { pickupLocationId: val(`${k}.pickupLocationId`) || null, dropLocationId: val(`${k}.dropLocationId`) || null }]),
+      (LEGS_FOR_TRIP[tripType] ?? []).map((k) => [
+        k,
+        {
+          pickupLocationId: val(`${k}.pickupLocationId`) || null,
+          dropLocationId: val(`${k}.dropLocationId`) || null,
+          pickupAt: val(`${k}.pickupAt`) || null,
+          flightAt: val(`${k}.flightAt`) || null,
+        },
+      ]),
     );
     startQuote(async () => {
       const res = await quoteReservationAction({
@@ -71,6 +119,8 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
       const filled: FormValues = {};
       for (const [k, v] of Object.entries(res.legRates)) filled[`${k}.rate`] = String(v);
       if (Object.keys(res.legRates).length) filled.upgradeCost = String(res.upgradeCost);
+      // Night charge follows the journey time (the night window is set on the Rates page).
+      for (const [k, v] of Object.entries(res.nightCharges)) filled[`${k}.nightCharge`] = String(v);
       for (const [name, v] of Object.entries(filled)) {
         const el = form.elements.namedItem(name);
         if (el instanceof HTMLInputElement) el.value = v;
@@ -78,6 +128,7 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
       setMoney((m) => ({ ...m, ...filled }));
       const done = Object.keys(res.legRates).map((k) => `${k === "single" ? "Transfer" : k[0].toUpperCase() + k.slice(1)}: ${formatMoney(res.legRates[k])}`);
       if (Object.keys(res.legRates).length && res.upgradeCost) done.push(`Business surcharge: ${formatMoney(res.upgradeCost)}`);
+      for (const [k, v] of Object.entries(res.nightCharges)) if (v > 0) done.push(`Night charge (${k === "single" ? "transfer" : k}): ${formatMoney(v)}`);
       setQuoteNote(
         res.ok
           ? { tone: "ok", lines: [`Filled from current rates. ${done.join(" · ")}`] }
@@ -89,7 +140,7 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
   const f = (name: string) => ({
     name,
     id: name,
-    defaultValue: values[name] ?? "",
+    defaultValue: prefill[name] ?? values[name] ?? "",
     "aria-invalid": errors[name] ? true : undefined,
     "aria-describedby": errors[name] ? `${name}-error` : undefined,
     className: `${control} ${errors[name] ? "border-danger" : "border-line"}`,
@@ -102,6 +153,17 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
     inputMode: "decimal" as const,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setMoney((m) => ({ ...m, [name]: e.target.value })),
   });
+
+  const picker = (name: string) => (
+    <DateTimePicker
+      id={name}
+      name={name}
+      defaultValue={values[name] ?? ""}
+      invalid={Boolean(errors[name])}
+      describedBy={errors[name] ? `${name}-error` : undefined}
+      futureOnly
+    />
+  );
 
   const locationSelect = (name: string) => (
     <select {...f(name)}>
@@ -155,11 +217,29 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
               {Object.entries(SITE_NAMES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </Field>
-          <Field label="Trip type" name="tripType" error={errors.tripType}>
-            <select {...f("tripType")} value={tripType} defaultValue={undefined} onChange={(e) => setTripType(e.target.value)}>
-              {Object.entries(TRIP_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          <Field label="Trip" name="tripWays" error={errors.tripType}>
+            <input type="hidden" name="tripType" value={tripType} />
+            <select {...f("tripWays")} name={undefined} value={bothWays ? "both" : "one"} defaultValue={undefined} onChange={(e) => chooseWays(e.target.value)}>
+              <option value="one">One way</option>
+              <option value="both">Both ways (arrival + departure)</option>
             </select>
           </Field>
+          {!bothWays ? (
+            <Field label="Direction" name="tripKind">
+              <select
+                {...f("tripKind")}
+                name={undefined}
+                value={tripType}
+                defaultValue={undefined}
+                onChange={(e) => {
+                  setOneWayKind(e.target.value);
+                  setTripType(e.target.value);
+                }}
+              >
+                {ONE_WAY_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </Field>
+          ) : null}
           <Field label="Status" name="status" error={errors.status}>
             <select {...f("status")}>
               <option value="pending">Pending</option>
@@ -204,20 +284,20 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
             {kind === "arrival" ? (
               <>
                 <Field label="Arrival flight date and time" name="arrival.flightAt" error={errors["arrival.flightAt"]} required hint="Paris time">
-                  <input {...f("arrival.flightAt")} type="datetime-local" />
+                  {picker("arrival.flightAt")}
                 </Field>
                 <Field label="Flight number" name="arrival.flightNo" error={errors["arrival.flightNo"]}><input {...f("arrival.flightNo")} /></Field>
                 <Field label="Arriving from" name="arrival.flightCity" error={errors["arrival.flightCity"]}><input {...f("arrival.flightCity")} /></Field>
               </>
             ) : (
               <Field label="Pickup date and time" name={`${kind}.pickupAt`} error={errors[`${kind}.pickupAt`]} required hint="Paris time">
-                <input {...f(`${kind}.pickupAt`)} type="datetime-local" />
+                {picker(`${kind}.pickupAt`)}
               </Field>
             )}
             {kind === "departure" ? (
               <>
-                <Field label="Departure flight date and time" name="departure.flightAt" error={errors["departure.flightAt"]} hint="Paris time">
-                  <input {...f("departure.flightAt")} type="datetime-local" />
+                <Field label="Flight departure date and time" name="departure.flightAt" error={errors["departure.flightAt"]} hint="Paris time">
+                  {picker("departure.flightAt")}
                 </Field>
                 <Field label="Flight number" name="departure.flightNo" error={errors["departure.flightNo"]}><input {...f("departure.flightNo")} /></Field>
                 <Field label="Flying to" name="departure.flightCity" error={errors["departure.flightCity"]}><input {...f("departure.flightCity")} /></Field>
@@ -259,7 +339,7 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
 
       <Card title="Price and payment">
         <div className="-mt-1 mb-5 flex flex-col gap-3 rounded-lg bg-canvas p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[12px] text-muted">Fills the transfer rates and the Business surcharge from the Rates table, using the places, passengers and vehicle above.</p>
+          <p className="text-[12px] text-muted">Fills the transfer rates, the Business surcharge and the night charges from the Rates page, using the places, times, passengers and vehicle above.</p>
           <button type="button" onClick={calculateFromRates} disabled={quoting} className={buttonClass("secondary", "shrink-0")}>
             {quoting ? "Calculating…" : "Calculate from rates"}
           </button>

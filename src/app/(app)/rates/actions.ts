@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/server/auth/permissions";
 import { getRequestMeta } from "@/server/auth/request-meta";
+import { nightChargeInput, saveNightCharge } from "@/server/rates/night-charge";
 import { createRate, deleteRate, RateError, rateInput, updateRate } from "@/server/rates/service";
 
 export type RateFormState = {
@@ -31,7 +32,7 @@ function readForm(formData: FormData) {
     input: {
       pickupLocationId: values.pickupLocationId,
       dropLocationId: values.dropLocationId,
-      tripType: values.tripType,
+      twoWay: values.twoWay === "on",
       businessSurcharge: values.businessSurcharge?.trim() || "0",
       prices,
     },
@@ -66,4 +67,19 @@ export async function deleteRateAction(id: number) {
   await deleteRate(id, await actor(user.id));
   revalidatePath("/rates");
   redirect("/rates?notice=deleted");
+}
+
+/** Night charge setting on the Rates page (P1-RAT-04). Same state shape as the rate form. */
+export async function saveNightChargeAction(_prev: RateFormState, formData: FormData): Promise<RateFormState> {
+  const user = await requirePermission("rates.manage");
+  const values = Object.fromEntries(["amount", "start", "end"].map((k) => [k, String(formData.get(k) ?? "")]));
+  const parsed = nightChargeInput.safeParse(values);
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const i of parsed.error.issues) errors[String(i.path[0])] ??= i.message;
+    return { errors, values, formError: "Check the highlighted fields." };
+  }
+  await saveNightCharge(parsed.data, await actor(user.id));
+  revalidatePath("/rates");
+  return { done: true, notice: "night-saved" };
 }
