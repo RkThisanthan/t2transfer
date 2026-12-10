@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import type { RateFormState } from "@/app/(app)/rates/actions";
 import { buttonClass } from "@/components/ui/button";
+import { useFormErrorToast } from "@/components/ui/toast";
 import type { LocationGroup } from "@/server/reference-data";
 
 type Action = (prev: RateFormState, formData: FormData) => Promise<RateFormState>;
@@ -13,14 +14,14 @@ const TIERS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 
 const tierLabel = (t: number) => (t === 3 ? "1to3" : `${t}P`);
 
 const control =
-  "h-[46px] w-full rounded-lg border bg-white px-3 text-[14px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "h-[46px] w-full rounded-lg border bg-white px-3 text-[13px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={id} className="text-[12px] font-semibold text-ink">{label}</label>
+      <label htmlFor={id} className="text-[11.5px] font-semibold text-ink">{label}</label>
       {children}
-      {error ? <p id={`${id}-error`} className="text-[12px] text-danger">{error}</p> : null}
+      {error ? <p id={`${id}-error`} className="text-[11.5px] text-danger">{error}</p> : null}
     </div>
   );
 }
@@ -40,6 +41,7 @@ export function RateForm({
   modal: RateModalHandlers;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  useFormErrorToast(state);
   const values = state.values ?? initial;
   const errors = state.errors ?? {};
 
@@ -74,7 +76,6 @@ export function RateForm({
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-6">
-      {state.formError ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{state.formError}</p> : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="pickupLocationId" label="Pickup location" error={errors.pickupLocationId}>{locationSelect("pickupLocationId", "Select pickup location")}</Field>
@@ -85,23 +86,23 @@ export function RateForm({
         <label htmlFor="twoWay" className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 sm:mt-6">
           <input id="twoWay" name="twoWay" type="checkbox" defaultChecked={values.twoWay === "on"} className="mt-0.5 size-4 accent-[var(--color-brand)]" />
           <span className="flex flex-col gap-0.5">
-            <span className="text-[13px] font-semibold text-ink">Two way</span>
-            <span className="text-[12px] text-muted">Also save the round trip automatically at double these prices.</span>
+            <span className="text-[12.5px] font-semibold text-ink">Two way</span>
+            <span className="text-[11.5px] text-muted">Also save the round trip automatically at double these prices.</span>
           </span>
         </label>
       </div>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-[12px] font-semibold text-ink">
+        <legend className="mb-3 text-[11.5px] font-semibold text-ink">
           One-way price per passenger group (EUR) <span className="font-normal text-muted">· leave empty if not offered</span>
         </legend>
-        {errors.prices ? <p className="text-[12px] text-danger">{errors.prices}</p> : null}
+        {errors.prices ? <p className="text-[11.5px] text-danger">{errors.prices}</p> : null}
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {TIERS.map((t) => {
             const name = `price_${t}`;
             return (
               <div key={t} className="flex flex-col gap-1.5 rounded-lg bg-canvas p-2.5">
-                <label htmlFor={name} className="text-[12px] font-medium text-muted">{tierLabel(t)}</label>
+                <label htmlFor={name} className="text-[11.5px] font-medium text-muted">{tierLabel(t)}</label>
                 <input {...props(name)} type="number" min="0" step="0.01" inputMode="decimal" className={`${props(name).className} h-10`} />
                 {errors[name] ? <p className="text-[11px] text-danger">{errors[name]}</p> : null}
               </div>

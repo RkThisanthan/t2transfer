@@ -136,7 +136,7 @@ export function DateTimePicker({ id, name, defaultValue, invalid, describedBy, p
 
   const text = label(date, time);
   const title = new Date(view.year, view.month, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  const cell = "flex h-9 items-center justify-center rounded-lg text-[13px] transition-colors";
+  const cell = "flex h-9 items-center justify-center rounded-lg text-[12.5px] transition-colors";
 
   return (
     <div ref={rootRef} className="relative">
@@ -150,7 +150,7 @@ export function DateTimePicker({ id, name, defaultValue, invalid, describedBy, p
         aria-expanded={open}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className={`flex h-[46px] w-full items-center gap-2.5 rounded-lg border bg-white px-3 text-left text-[14px] outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 ${invalid ? "border-danger" : open ? "border-brand ring-2 ring-brand/20" : "border-line"}`}
+        className={`flex h-[46px] w-full items-center gap-2.5 rounded-lg border bg-white px-3 text-left text-[13px] outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 ${invalid ? "border-danger" : open ? "border-brand ring-2 ring-brand/20" : "border-line"}`}
       >
         <Icon name="calendar-days" size={18} />
         <span className={`min-w-0 flex-1 truncate ${text ? "text-ink" : "text-muted"}`}>{text ?? placeholder}</span>
@@ -169,7 +169,7 @@ export function DateTimePicker({ id, name, defaultValue, invalid, describedBy, p
                 <button type="button" onClick={() => moveMonth(-1)} disabled={atCurrentMonth} aria-label="Previous month" className="flex size-8 items-center justify-center rounded-lg text-ink hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent">
                   <ChevronIcon dir="left" />
                 </button>
-                <p className="text-[14px] font-semibold text-ink" aria-live="polite">{title}</p>
+                <p className="text-[13px] font-semibold text-ink" aria-live="polite">{title}</p>
                 <button type="button" onClick={() => moveMonth(1)} aria-label="Next month" className="flex size-8 items-center justify-center rounded-lg text-ink hover:bg-canvas">
                   <ChevronIcon dir="right" />
                 </button>
@@ -210,7 +210,7 @@ export function DateTimePicker({ id, name, defaultValue, invalid, describedBy, p
 
             {/* Time */}
             <div className="flex shrink-0 flex-col gap-2 border-line sm:border-l sm:pl-4">
-              <p className="text-[12px] font-semibold text-ink">Time <span className="font-normal text-muted">· Paris</span></p>
+              <p className="text-[11.5px] font-semibold text-ink">Time <span className="font-normal text-muted">· Paris</span></p>
               <div className="flex gap-2">
                 {[
                   {
@@ -250,12 +250,12 @@ export function DateTimePicker({ id, name, defaultValue, invalid, describedBy, p
                 setDate(null);
                 setTime(null);
               }}
-              className="h-9 rounded-lg px-3 text-[13px] font-semibold text-muted hover:bg-canvas hover:text-ink"
+              className="h-9 rounded-lg px-3 text-[12.5px] font-semibold text-muted hover:bg-canvas hover:text-ink"
             >
               Clear
             </button>
             <div className="flex items-center gap-3">
-              <span className="text-[12px] text-muted">
+              <span className="text-[11.5px] text-muted">
                 {isPast(date, time) ? "Choose a future time" : date && !time ? "Choose a time" : !date && time ? "Choose a date" : null}
               </span>
               <button
@@ -264,7 +264,7 @@ export function DateTimePicker({ id, name, defaultValue, invalid, describedBy, p
                   setOpen(false);
                   triggerRef.current?.focus();
                 }}
-                className="h-9 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-dark"
+                className="h-9 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-white hover:bg-brand-dark"
               >
                 Done
               </button>

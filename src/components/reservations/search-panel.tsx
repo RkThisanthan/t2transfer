@@ -6,11 +6,11 @@ import { SITE_NAMES, TRIP_LABELS } from "@/lib/format";
 import type { ReservationFilters } from "@/server/reservations/service";
 
 const fieldBox = "relative flex h-[46px] w-full items-center rounded-lg border border-line bg-white px-3 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20";
-const inputCls = "date-input min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted";
-const labelCls = "text-[12px] font-semibold text-ink";
-const selectCls = "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[14px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+const inputCls = "date-input min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-muted";
+const labelCls = "text-[11.5px] font-semibold text-ink";
+const selectCls = "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 const searchBtn = (primary: boolean) =>
-  `flex h-11 w-full items-center justify-center gap-2 rounded-lg border px-4 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+  `flex h-11 w-full items-center justify-center gap-2 rounded-lg border px-4 text-[12.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
     primary ? "border-brand bg-brand text-white hover:bg-brand-dark" : "border-line bg-white text-brand-dark hover:bg-brand-soft"
   }`;
 
@@ -66,7 +66,7 @@ export function ReservationSearchPanel({ filters }: { filters: ReservationFilter
           <SelectField id="status" label="Status" value={filters.status} options={STATUS_OPTIONS} />
           <SelectField id="site" label="Site" value={filters.site} options={SITE_NAMES} />
           <SelectField id="tripType" label="Trip type" value={filters.tripType} options={TRIP_LABELS} />
-          <label className="flex h-[46px] items-center gap-2 self-end text-[13px] text-ink">
+          <label className="flex h-[46px] items-center gap-2 self-end text-[12.5px] text-ink">
             <input type="checkbox" name="deleted" value="1" defaultChecked={filters.deleted} className="size-4 accent-brand" />
             Show deleted
           </label>

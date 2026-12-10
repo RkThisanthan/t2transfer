@@ -13,8 +13,8 @@ export function place(names: Names, locationId: number | null, address: string |
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <p className="text-[12px] text-muted">{label}</p>
-      <p className="text-[14px] leading-[1.5] font-medium break-words text-ink">{value}</p>
+      <p className="text-[11.5px] text-muted">{label}</p>
+      <p className="text-[13px] leading-[1.5] font-medium break-words text-ink">{value}</p>
     </div>
   );
 }
@@ -34,7 +34,7 @@ function Stop({ kind, label, value }: { kind: "pickup" | "drop"; label: string; 
 export function OutboundLeg({ leg, names }: { leg: ReservationLeg | undefined; names: Names }) {
   return (
     <section className="flex min-w-0 flex-1 flex-col gap-5">
-      <h3 className="flex items-center gap-2 text-[15px] text-ink">
+      <h3 className="flex items-center gap-2 text-[14px] text-ink">
         <Icon name="route" size={18} />
         {leg?.kind === "single" ? "Single transfer" : "Arrival transfer"}
       </h3>
@@ -54,7 +54,7 @@ export function OutboundLeg({ leg, names }: { leg: ReservationLeg | undefined; n
           </div>
         </>
       ) : (
-        <p className="text-[12px] leading-[1.5] text-muted">No arrival transfer for this reservation.</p>
+        <p className="text-[11.5px] leading-[1.5] text-muted">No arrival transfer for this reservation.</p>
       )}
     </section>
   );
@@ -64,7 +64,7 @@ export function OutboundLeg({ leg, names }: { leg: ReservationLeg | undefined; n
 export function DepartureLeg({ leg, names }: { leg: ReservationLeg | undefined; names: Names }) {
   return (
     <section className="flex min-w-0 flex-1 flex-col gap-5">
-      <h3 className="flex items-center gap-2 text-[15px] text-ink">
+      <h3 className="flex items-center gap-2 text-[14px] text-ink">
         <Icon name="plane-takeoff" size={18} />
         Departure transfer
       </h3>
@@ -75,7 +75,7 @@ export function DepartureLeg({ leg, names }: { leg: ReservationLeg | undefined; 
       <Field label="Departure pickup" value={leg ? place(names, leg.pickupLocationId, leg.pickupAddress) : "-"} />
       <Field label="Departure drop" value={leg ? place(names, leg.dropLocationId, leg.dropAddress) : "-"} />
       {leg ? <Field label="Flight" value={[leg.flightNo, leg.flightCity && `to ${leg.flightCity}`].filter(Boolean).join(" ") || "—"} /> : null}
-      {!leg ? <p className="text-[12px] leading-[1.5] text-muted">No departure times provided for this reservation.</p> : null}
+      {!leg ? <p className="text-[11.5px] leading-[1.5] text-muted">No departure times provided for this reservation.</p> : null}
     </section>
   );
 }

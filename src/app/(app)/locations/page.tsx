@@ -6,6 +6,7 @@ import { buttonClass } from "@/components/ui/button";
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { FilterAccordion } from "@/components/ui/filter-accordion";
 import { Icon } from "@/components/ui/icon";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { PageIntro } from "@/components/ui/page-intro";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "@/server/reservations/service";
@@ -30,10 +31,10 @@ const NOTICES: Record<string, string> = {
   "type-deleted": "Location type deleted.",
 };
 
-const fieldBox = "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[14px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+const fieldBox = "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 // Header cells stay visible while scrolling on desktop, just below the fixed app header (142px).
-const th = "bg-canvas px-4 py-3.5 text-left text-[12px] font-extrabold text-ink first:pl-6 last:pr-6 lg:sticky lg:top-[142px] lg:z-10 lg:shadow-[inset_0_-1px_0_var(--color-line)]";
-const td = "px-4 py-4 align-middle text-[14px] text-ink first:pl-6 last:pr-6";
+const th = "bg-canvas px-4 py-3.5 text-left text-[11.5px] font-extrabold text-ink first:pl-6 last:pr-6 lg:sticky lg:top-[142px] lg:z-10 lg:shadow-[inset_0_-1px_0_var(--color-line)]";
+const td = "px-4 py-4 align-middle text-[13px] text-ink first:pl-6 last:pr-6";
 
 function Badge({ active }: { active: boolean }) {
   return (
@@ -69,8 +70,6 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
     return `/locations?${params}`;
   };
 
-  const notice = NOTICES[one(sp.notice) ?? ""];
-  const error = one(sp.error);
   const typeById = new Map(types.map((t) => [t.id, t]));
   const filtered = Boolean(filters.q || filters.typeId || filters.status);
   // Types without locations have no rows, so they are listed at the end (last page, unfiltered) to stay editable.
@@ -81,12 +80,12 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
     <tr className="border-t border-line bg-brand-soft/50">
       <td colSpan={colCount} className="px-4 py-3 pl-6 pr-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink">
             <span className="font-extrabold">{t.name}</span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-muted">
               {t.locationCount} location{t.locationCount === 1 ? "" : "s"}
             </span>
-            <span className="text-[12px] text-muted">Type sort order {t.sortOrder}</span>
+            <span className="text-[11.5px] text-muted">Type sort order {t.sortOrder}</span>
           </p>
           {canManage ? (
             <div className="flex gap-2">
@@ -145,24 +144,24 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
         }
       />
 
-      {notice ? <p role="status" className="rounded-lg border border-green-ink/30 bg-green-soft px-4 py-3 text-[13px] text-green-ink">{notice}</p> : null}
-      {error ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{error}</p> : null}
+      <NoticeToast messages={NOTICES} param="notice" />
+      <NoticeToast param="error" raw tone="error" />
 
       <FilterAccordion key={JSON.stringify(filters)} title="Find locations" activeCount={[filters.q, filters.typeId, filters.status].filter(Boolean).length}>
         <Form action="/locations" scroll={false} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
           <div className="flex flex-col gap-2">
-            <label htmlFor="q" className="text-[12px] font-semibold text-ink">Name</label>
+            <label htmlFor="q" className="text-[11.5px] font-semibold text-ink">Name</label>
             <input id="q" name="q" defaultValue={filters.q} placeholder="Search locations…" className={fieldBox} />
           </div>
           <div className="flex flex-col gap-2">
-            <label htmlFor="typeId" className="text-[12px] font-semibold text-ink">Type</label>
+            <label htmlFor="typeId" className="text-[11.5px] font-semibold text-ink">Type</label>
             <select id="typeId" name="typeId" defaultValue={filters.typeId ?? ""} className={fieldBox}>
               <option value="">All types</option>
               {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-2">
-            <label htmlFor="status" className="text-[12px] font-semibold text-ink">Status</label>
+            <label htmlFor="status" className="text-[11.5px] font-semibold text-ink">Status</label>
             <select id="status" name="status" defaultValue={filters.status ?? ""} className={fieldBox}>
               <option value="">All</option>
               <option value="active">Active</option>
@@ -181,7 +180,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
 
       <section className="overflow-x-auto rounded-xl border border-line bg-white lg:overflow-clip">
         {rows.length === 0 && emptyTypes.length === 0 ? (
-          <p className="px-6 py-10 text-center text-[14px] text-muted">No locations match these filters.</p>
+          <p className="px-6 py-10 text-center text-[13px] text-muted">No locations match these filters.</p>
         ) : (
           <table className="w-full min-w-[760px] border-collapse">
             <thead className="bg-canvas">

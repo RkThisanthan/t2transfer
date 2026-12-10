@@ -49,8 +49,8 @@ export function ConfirmDialog({ open, title, message, confirmLabel, tone = "prim
             <Icon name={tone === "danger" ? "trash-2" : "pencil"} size={18} />
           </span>
           <div className="flex flex-col gap-1.5">
-            <h2 id="confirm-title" className="text-[17px] font-bold">{title}</h2>
-            <div className="text-[14px] leading-[1.5] text-muted">{message}</div>
+            <h2 id="confirm-title" className="text-[16px] font-bold">{title}</h2>
+            <div className="text-[13px] leading-[1.5] text-muted">{message}</div>
           </div>
         </div>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

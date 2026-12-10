@@ -6,8 +6,8 @@ export function PageIntro({ eyebrow, title, description, actions }: { eyebrow?: 
     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         {eyebrow ? <p className="text-[11px] text-brand-dark">{eyebrow}</p> : null}
-        <h1 className="text-[28px] font-bold text-ink lg:text-[32px]">{title}</h1>
-        {description ? <p className="text-[14px] leading-[1.5] text-muted">{description}</p> : null}
+        <h1 className="text-[24px] font-bold text-ink lg:text-[28px]">{title}</h1>
+        {description ? <p className="text-[13px] leading-[1.5] text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>

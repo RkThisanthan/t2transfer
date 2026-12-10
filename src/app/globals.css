@@ -2,7 +2,7 @@
 
 /* Design tokens from the T2T Figma file (login frames 5:3834 and 5:4288). */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
   --color-navy-900: #102e49; /* admin panel background, badge text */
   --color-ink: #182b42; /* headings, labels, body text */
@@ -24,6 +24,8 @@
   --color-pending-ink: #d98228;
   --color-danger-soft: #fff1f0;
   --color-danger-ink: #cd4a45;
+  --color-warning-soft: #fef9e6; /* warning toasts */
+  --color-warning-ink: #a16207;
   --color-footer: #fafcfe;
 
   --radius-panel: 20px;
@@ -33,6 +35,36 @@
   html,
   body {
     @apply bg-white text-ink antialiased;
+    /* Same-width digits so prices, dates and times line up in tables and lists. */
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * Smooth open/close for every <details> accordion (filter panels, reservation rows).
+ * Browsers without ::details-content / interpolate-size (older Safari, Firefox) simply open instantly.
+ */
+@layer base {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition:
+      block-size 280ms ease,
+      opacity 200ms ease,
+      content-visibility 280ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content {
+      transition: none;
+    }
   }
 }
 

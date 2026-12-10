@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ReservationList } from "@/components/reservations/reservation-list";
 import { ReservationSearchPanel } from "@/components/reservations/search-panel";
 import { ButtonLink } from "@/components/ui/button";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { PageIntro } from "@/components/ui/page-intro";
 import { Pagination } from "@/components/ui/pagination";
 import { can, requirePermission } from "@/server/auth/permissions";
@@ -57,11 +58,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
         title="Reservations"
         actions={canCreate ? <ButtonLink href="/reservations/new" variant="primary" className="w-full lg:w-auto">New reservation</ButtonLink> : null}
       />
-      {one(sp.deletedOk) ? (
-        <p role="status" className="rounded-lg border border-line bg-white px-4 py-3 text-[13px] text-ink">
-          Reservation deleted. Turn on <span className="font-semibold">Show deleted</span> under More filters to restore it.
-        </p>
-      ) : null}
+      <NoticeToast messages={{ deletedOk: "Reservation deleted. Turn on “Show deleted” under More filters to restore it." }} />
       {/* The key re-creates the search fields when the filters change (Reset, Back/Forward),
           so they always show the active filters even though the page is not reloaded. */}
       <ReservationSearchPanel key={JSON.stringify({ ...filters, page: undefined })} filters={filters} />

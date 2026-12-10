@@ -7,6 +7,7 @@ import { RateCard, RateModalButton } from "@/components/rates/rate-card";
 import { buttonClass } from "@/components/ui/button";
 import { FilterAccordion } from "@/components/ui/filter-accordion";
 import { Icon } from "@/components/ui/icon";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { PageIntro } from "@/components/ui/page-intro";
 import { Pagination } from "@/components/ui/pagination";
 import { can, requirePermission } from "@/server/auth/permissions";
@@ -30,7 +31,7 @@ const NOTICES: Record<string, string> = {
 };
 
 const fieldBox =
-  "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[14px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 // Figma "Desktop rates" (5:4051) / "Mobile rates" (5:4499). Replaces legacy UC-17 and UC-18.
 export default async function RatesPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -51,7 +52,6 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
     getNightCharge(),
   ]);
 
-  const notice = NOTICES[one(sp.notice) ?? ""];
   const activeCount = [filters.pickupId, filters.dropId].filter(Boolean).length;
   const hrefFor = (p: number) => {
     const params = new URLSearchParams();
@@ -107,18 +107,18 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
         }
       />
 
-      {notice ? <p role="status" className="rounded-lg border border-green-ink/30 bg-green-soft px-4 py-3 text-[13px] text-green-ink">{notice}</p> : null}
+      <NoticeToast messages={NOTICES} param="notice" />
 
       <NightChargeCard value={night} canManage={canManage} action={saveNightChargeAction} />
 
       <FilterAccordion key={JSON.stringify({ ...filters, page: undefined })} title="Find a route" activeCount={activeCount}>
         <Form action="/rates" scroll={false} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
           <div className="flex flex-col gap-2">
-            <label htmlFor="pickupId" className="text-[12px] font-semibold text-ink">Pickup location</label>
+            <label htmlFor="pickupId" className="text-[11.5px] font-semibold text-ink">Pickup location</label>
             {locationSelect("pickupId", filters.pickupId, "Select pickup location")}
           </div>
           <div className="flex flex-col gap-2">
-            <label htmlFor="dropId" className="text-[12px] font-semibold text-ink">Drop location</label>
+            <label htmlFor="dropId" className="text-[11.5px] font-semibold text-ink">Drop location</label>
             {locationSelect("dropId", filters.dropId, "Select drop location")}
           </div>
           <div className="flex gap-2">
@@ -132,11 +132,11 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
       </FilterAccordion>
 
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-[18px] text-ink">Route rates</h2>
+        <h2 className="text-[17px] text-ink">Route rates</h2>
       </div>
 
       {result.items.length === 0 ? (
-        <p className="rounded-xl border border-line bg-white px-6 py-10 text-center text-[14px] text-muted">No rates match this route.</p>
+        <p className="rounded-xl border border-line bg-white px-6 py-10 text-center text-[13px] text-muted">No rates match this route.</p>
       ) : (
         <div className="flex flex-col gap-3">
           {result.items.map((r, i) => (

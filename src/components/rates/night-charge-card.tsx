@@ -6,16 +6,18 @@ import type { RateFormState } from "@/app/(app)/rates/actions";
 import { buttonClass } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
+import { useFormErrorToast } from "@/components/ui/toast";
 import { formatMoney } from "@/lib/format";
 
 type Action = (prev: RateFormState, formData: FormData) => Promise<RateFormState>;
 type NightCharge = { amount: number; start: string; end: string };
 
 const control =
-  "h-[46px] w-full rounded-lg border bg-white px-3 text-[14px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "h-[46px] w-full rounded-lg border bg-white px-3 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 function NightChargeForm({ action, initial, onCancel, onDone }: { action: Action; initial: NightCharge; onCancel: () => void; onDone: (notice?: string) => void }) {
   const [state, formAction, pending] = useActionState(action, {});
+  useFormErrorToast(state);
   const values = state.values ?? { amount: String(initial.amount), start: initial.start, end: initial.end };
   const errors = state.errors ?? {};
 
@@ -30,7 +32,7 @@ function NightChargeForm({ action, initial, onCancel, onDone }: { action: Action
 
   const field = (name: "amount" | "start" | "end", label: string, type: "number" | "time") => (
     <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={`night-${name}`} className="text-[12px] font-semibold text-ink">{label}</label>
+      <label htmlFor={`night-${name}`} className="text-[11.5px] font-semibold text-ink">{label}</label>
       <input
         id={`night-${name}`}
         name={name}
@@ -40,19 +42,18 @@ function NightChargeForm({ action, initial, onCancel, onDone }: { action: Action
         aria-invalid={errors[name] ? true : undefined}
         className={`${control} ${errors[name] ? "border-danger" : "border-line"}`}
       />
-      {errors[name] ? <p className="text-[12px] text-danger">{errors[name]}</p> : null}
+      {errors[name] ? <p className="text-[11.5px] text-danger">{errors[name]}</p> : null}
     </div>
   );
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-6">
-      {state.formError ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{state.formError}</p> : null}
       <div className="grid gap-4 sm:grid-cols-3">
         {field("amount", "Price per transfer (EUR)", "number")}
         {field("start", "From (Paris time)", "time")}
         {field("end", "Until (Paris time)", "time")}
       </div>
-      <p className="text-[12px] text-muted">
+      <p className="text-[11.5px] text-muted">
         The window may pass midnight, e.g. 21:00 until 06:00. A transfer at the “From” time is charged; one at the “Until” time is not. Set the price to 0 to stop charging.
       </p>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -72,8 +73,8 @@ export function NightChargeCard({ value, canManage, action }: { value: NightChar
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center sm:justify-between lg:p-6">
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h2 className="text-[16px] text-ink">Night charge</h2>
-        <p className="text-[14px] text-ink">
+        <h2 className="text-[15px] text-ink">Night charge</h2>
+        <p className="text-[13px] text-ink">
           {active ? (
             <>
               <span className="font-semibold">{formatMoney(value.amount)}</span> per transfer between{" "}
@@ -83,7 +84,7 @@ export function NightChargeCard({ value, canManage, action }: { value: NightChar
             <span className="text-muted">No night charge</span>
           )}
         </p>
-        <p className="text-[12px] text-muted">
+        <p className="text-[11.5px] text-muted">
           Added automatically to website bookings and “Calculate from rates”. Arrivals use the flight landing time, departures and single transfers the pickup time.
         </p>
       </div>
