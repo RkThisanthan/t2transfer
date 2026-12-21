@@ -32,8 +32,8 @@ const NOTICES: Record<string, string> = {
 };
 
 const fieldBox = "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
-// Header cells stay visible while scrolling on desktop, just below the fixed app header (142px).
-const th = "bg-canvas px-4 py-3.5 text-left text-[11.5px] font-extrabold text-ink first:pl-6 last:pr-6 lg:sticky lg:top-[142px] lg:z-10 lg:shadow-[inset_0_-1px_0_var(--color-line)]";
+// Header cells stay visible while scrolling on desktop (the menu is a sidebar, so they stick to the top).
+const th = "bg-canvas px-4 py-3.5 text-left text-[11.5px] font-extrabold text-ink first:pl-6 last:pr-6 lg:sticky lg:top-0 lg:z-10 lg:shadow-[inset_0_-1px_0_var(--color-line)]";
 const td = "px-4 py-4 align-middle text-[13px] text-ink first:pl-6 last:pr-6";
 
 function Badge({ active }: { active: boolean }) {

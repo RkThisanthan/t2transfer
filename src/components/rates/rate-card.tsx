@@ -143,11 +143,19 @@ export function RateCard({
 
   return (
     <article className="flex flex-col rounded-xl border border-line bg-white p-4 lg:p-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-7">
+      {/* One row from xl (1280px): with the sidebar, narrower screens stack route, prices and buttons.
+          Clicking anywhere on this row opens or closes the rates, except on the buttons and their pop-ups. */}
+      <div
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("button, a, input, select, textarea, label, dialog")) return;
+          setOpen((o) => !o);
+        }}
+        className="-m-2 flex cursor-pointer flex-col gap-4 rounded-lg p-2 xl:flex-row xl:items-center xl:gap-7"
+      >
         <Route pickup={rate.pickupName} drop={rate.dropName} />
 
         {!open ? (
-          <div className="grid grid-cols-4 gap-4 lg:flex lg:w-[450px] lg:gap-8">
+          <div className="grid grid-cols-4 gap-4 xl:flex xl:w-[450px] xl:shrink-0 xl:gap-8">
             <Overview label="Business" value={fmt(rate.businessSurcharge)} />
             <Overview label="1to3" value={rate.prices[3] ? fmt(rate.prices[3]) : "—"} />
             <Overview label="4P–24P" value={range(rate.prices)} />
@@ -156,17 +164,6 @@ export function RateCard({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
-          {open ? (
-            <button type="button" onClick={() => setOpen(false)} aria-expanded="true" className="flex h-11 items-center gap-2 px-2 text-[11.5px] font-semibold text-brand-dark">
-              Hide rates
-              <Icon name="chevron-up" size={16} />
-            </button>
-          ) : (
-            <button type="button" onClick={() => setOpen(true)} aria-expanded="false" className={buttonClass("secondary")}>
-              <Icon name="chevron-down" size={18} />
-              View rates
-            </button>
-          )}
           {canManage ? (
             <>
               <RateModalButton
@@ -197,6 +194,17 @@ export function RateCard({
               />
             </>
           ) : null}
+          {/* Expand / collapse arrow, same style as the reservations list */}
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-label={open ? "Hide rates" : "View rates"}
+            title={open ? "Hide rates" : "View rates"}
+            className={`flex size-8 items-center justify-center rounded-full border text-brand-dark transition-colors hover:border-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-brand ${open ? "border-brand bg-brand-soft" : "border-line"}`}
+          >
+            <Icon name="chevron-up" size={16} className={`transition-transform duration-200 ${open ? "" : "rotate-180"}`} />
+          </button>
         </div>
       </div>
 
