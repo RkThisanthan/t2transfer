@@ -1,4 +1,4 @@
-// Display helpers. All times are shown in Paris time, e.g. "24 Oct 2026 · 11:27".
+// Display helpers. All times are shown in Paris time, e.g. "24 Oct 2026, 11:27".
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -9,7 +9,7 @@ export function formatInstant(date: Date | null | undefined): string {
     timeZone: "Europe/Paris", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(date);
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
-  return `${g("day")} ${g("month")} ${g("year")} · ${g("hour")}:${g("minute")}`;
+  return `${g("day")} ${g("month")} ${g("year")}, ${g("hour")}:${g("minute")}`;
 }
 
 /** For journey times already stored as Paris wall-clock strings ("2026-10-25 17:45:00"). */
@@ -17,7 +17,7 @@ export function formatLocal(value: string | null | undefined): string {
   if (!value) return "—";
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
   if (!m) return value;
-  return `${m[3]} ${MONTHS[Number(m[2]) - 1]} ${m[1]} · ${m[4]}:${m[5]}`;
+  return `${m[3]} ${MONTHS[Number(m[2]) - 1]} ${m[1]}, ${m[4]}:${m[5]}`;
 }
 
 /** "2026-10-25 17:45:00" → "2026-10-25T17:45" for datetime-local inputs. */

@@ -29,12 +29,12 @@ const NOTICES: Record<string, string> = {
 };
 
 const fieldBox = "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
-const th = "bg-canvas px-4 py-3.5 text-left text-[11.5px] font-extrabold text-ink first:pl-6 last:pr-6 lg:sticky lg:top-0 lg:z-10 lg:shadow-[inset_0_-1px_0_var(--color-line)]";
-const td = "px-4 py-4 align-middle text-[13px] text-ink first:pl-6 last:pr-6";
+const th = "bg-canvas px-4 py-3.5 text-left text-[11.5px] font-semibold text-muted first:pl-6 last:pr-6 lg:sticky lg:top-0 lg:z-10 lg:shadow-[inset_0_-1px_0_var(--color-line)]";
+const td = "px-4 py-3 align-middle text-[13px] text-ink first:pl-6 last:pr-6";
 
 function StatusBadge({ active }: { active: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] uppercase ${active ? "bg-green-soft text-green-ink" : "bg-canvas text-muted"}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${active ? "bg-green-soft text-green-ink" : "bg-canvas text-muted"}`}>
       <span aria-hidden="true" className="size-1.5 rounded-[3px] bg-current" />
       {active ? "Active" : "Disabled"}
     </span>
@@ -171,7 +171,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                     <td className={td}><StatusBadge active={u.status === "active"} /></td>
                     {canManage ? (
                       <td className={`${td} text-right`}>
-                        <div className="flex justify-end gap-2">
+                        <div className="row-actions flex justify-end gap-2">
                           <UserModalButton
                             label="Edit"
                             icon="pencil"

@@ -73,7 +73,7 @@ export function NightChargeCard({ value, canManage, action }: { value: NightChar
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center sm:justify-between lg:p-6">
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h2 className="text-[15px] text-ink">Night charge</h2>
+        <h2 className="text-[15px] font-bold text-ink">Night charge</h2>
         <p className="text-[13px] text-ink">
           {active ? (
             <>

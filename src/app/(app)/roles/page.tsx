@@ -57,7 +57,7 @@ export default async function RolesPage() {
             <article key={r.id} className="flex flex-col gap-4 rounded-xl border border-line bg-white p-4 lg:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-extrabold text-ink">
+                  <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-bold text-ink">
                     {r.name}
                     {r.isSystem ? <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted">Built-in</span> : null}
                   </h2>

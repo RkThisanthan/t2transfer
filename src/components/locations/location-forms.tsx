@@ -17,7 +17,7 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
     <div className="flex min-w-0 flex-col gap-2">
       <label htmlFor={id} className="text-[11.5px] font-semibold text-ink">
         {label}
-        {hint ? <span className="font-normal text-muted"> · {hint}</span> : null}
+        {hint ? <span className="font-normal text-muted"> ({hint})</span> : null}
       </label>
       {children}
       {error ? <p id={`${id}-error`} className="text-[11.5px] text-danger">{error}</p> : null}

@@ -17,7 +17,7 @@ function Card({ title, description, children }: { title: string; description?: s
   return (
     <section className="flex flex-col gap-5 rounded-xl border border-line bg-white p-4 lg:p-6">
       <div>
-        <h2 className="text-[15px] font-extrabold text-ink">{title}</h2>
+        <h2 className="text-[15px] font-bold text-ink">{title}</h2>
         {description ? <p className="mt-1 text-[12.5px] text-muted">{description}</p> : null}
       </div>
       {children}
@@ -38,7 +38,7 @@ export default async function ProfilePage() {
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <PageIntro title="My profile" description={`Roles: ${myRoles.join(", ") || "none"} · Last sign-in: ${profile.lastLoginAt ? formatInstant(profile.lastLoginAt) : "—"}`} />
+      <PageIntro title="My profile" description={`Roles: ${myRoles.join(", ") || "none"}. Last sign-in: ${profile.lastLoginAt ? formatInstant(profile.lastLoginAt) : "—"}`} />
       <Card title="Your details">
         <ProfileForm action={saveProfileAction} username={profile.username} initial={{ name: profile.name, email: profile.email, phone: profile.phone ?? "" }} />
       </Card>

@@ -7,6 +7,7 @@ import { buttonClass } from "@/components/ui/button";
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
+import { RouteLine } from "@/components/ui/route-line";
 import type { LocationGroup } from "@/server/reference-data";
 import { RateForm } from "./rate-form";
 
@@ -98,21 +99,6 @@ export function RateModalButton({
   );
 }
 
-function Route({ pickup, drop }: { pickup: string; drop: string }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <p className="flex items-center gap-2.5 text-[14px] leading-[1.5] font-semibold text-ink">
-        <Icon name="plane-landing-17" size={17} />
-        <span className="min-w-0 break-words">{pickup}</span>
-      </p>
-      <p className="flex items-center gap-2.5 text-[14px] leading-[1.5] font-semibold text-ink">
-        <Icon name="map-pin-17" size={17} />
-        <span className="min-w-0 break-words">{drop}</span>
-      </p>
-    </div>
-  );
-}
-
 function Overview({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -152,7 +138,7 @@ export function RateCard({
         }}
         className="-m-2 flex cursor-pointer flex-col gap-4 rounded-lg p-2 xl:flex-row xl:items-center xl:gap-7"
       >
-        <Route pickup={rate.pickupName} drop={rate.dropName} />
+        <RouteLine pickup={rate.pickupName} drop={rate.dropName} className="flex-1 text-[14px] font-semibold" />
 
         {!open ? (
           <div className="grid grid-cols-4 gap-4 xl:flex xl:w-[450px] xl:shrink-0 xl:gap-8">
@@ -163,7 +149,7 @@ export function RateCard({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="row-actions flex flex-wrap items-center gap-2">
           {canManage ? (
             <>
               <RateModalButton
@@ -217,12 +203,12 @@ export function RateCard({
           <div aria-hidden="true" className="mt-6 h-px bg-line" />
           {/* One-way row and, below it, the automatic two-way row (2 ×), like the old rates table. */}
           <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-            <table className="w-full min-w-[1100px] border-collapse text-right text-[13px] text-ink">
+            <table className="w-full min-w-[1010px] border-collapse text-right text-[13px] text-ink">
               <thead>
                 <tr className="text-[11.5px] text-muted">
                   <th scope="col" className="sticky left-0 bg-white py-2 pr-4 text-left font-medium">Trip</th>
-                  <th scope="col" className="bg-brand-soft px-2 py-2 font-medium text-brand-dark">Business</th>
-                  {TIERS.map((t) => <th key={t} scope="col" className="px-2 py-2 font-medium">{tierLabel(t)}</th>)}
+                  <th scope="col" className="bg-brand-soft px-1.5 py-2 font-medium text-brand-dark">Business</th>
+                  {TIERS.map((t) => <th key={t} scope="col" className="px-1.5 py-2 font-medium">{tierLabel(t)}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -232,9 +218,9 @@ export function RateCard({
                 ].map((row) => (
                   <tr key={row.label} className="border-t border-line">
                     <th scope="row" className="sticky left-0 bg-white py-3 pr-4 text-left text-[12.5px] font-semibold whitespace-nowrap">{row.label}</th>
-                    <td className="bg-brand-soft px-2 py-3">{fmt(row.business)}</td>
+                    <td className="bg-brand-soft px-1.5 py-3">{fmt(row.business)}</td>
                     {TIERS.map((t) => (
-                      <td key={t} className="px-2 py-3">{row.prices[t] ? fmt(row.prices[t]!) : <span className="text-muted">—</span>}</td>
+                      <td key={t} className="px-1.5 py-3">{row.prices[t] ? fmt(row.prices[t]!) : <span className="text-muted">—</span>}</td>
                     ))}
                   </tr>
                 ))}

@@ -20,7 +20,7 @@ export default async function EditReservationPage({ params }: { params: Promise<
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageIntro eyebrow={`RESERVATION ${reservation.reference}`} title="Edit reservation" description="Changes are saved to the audit log." />
+      <PageIntro title={`Edit ${reservation.reference}`} description="Every change is kept in the reservation history." />
       <ReservationForm
         action={updateReservationAction.bind(null, id)}
         initial={reservationToFormValues(reservation)}

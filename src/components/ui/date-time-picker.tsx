@@ -34,7 +34,7 @@ function label(date: string | null, time: string | null) {
   if (!date) return null;
   const [y, mo, d] = date.split("-").map(Number);
   const day = new Date(y, mo - 1, d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  return time ? `${day} · ${time}` : `${day} · choose a time`;
+  return time ? `${day}, ${time}` : `${day}, choose a time`;
 }
 
 function ChevronIcon({ dir }: { dir: "left" | "right" }) {

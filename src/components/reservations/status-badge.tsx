@@ -12,7 +12,7 @@ const STYLES = {
 export function StatusBadge({ status, deleted }: { status: Reservation["status"]; deleted?: boolean }) {
   const key = deleted ? "deleted" : status;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] uppercase ${STYLES[key]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold capitalize ${STYLES[key]}`}>
       <span aria-hidden="true" className="size-1.5 rounded-[3px] bg-current" />
       {key}
     </span>
