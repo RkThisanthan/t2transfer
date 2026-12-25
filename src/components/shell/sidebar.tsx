@@ -132,7 +132,7 @@ function Panel({
             {compact ? (
               <div aria-hidden="true" className="mx-2 mb-2 h-px bg-white/10" />
             ) : (
-              <p className="truncate px-3 pb-2 text-[11px] font-semibold tracking-wide text-mist/55 uppercase">{g}</p>
+              <p className="truncate px-3 pb-2 text-[11px] font-semibold text-mist/65">{g}</p>
             )}
             <ul className="flex flex-col gap-0.5">
               {items
@@ -166,7 +166,7 @@ function Panel({
         <Link
           href="/profile"
           aria-current={pathname === "/profile" ? "page" : undefined}
-          title={compact ? `${user.name} · My profile` : undefined}
+          title={compact ? `My profile (${user.name})` : undefined}
           className={`flex items-center gap-3 rounded-lg p-2 hover:bg-white/8 ${compact ? "justify-center" : ""} ${pathname === "/profile" ? "bg-white/10" : ""}`}
         >
           <span aria-hidden="true" className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-brand text-[11.5px] font-semibold text-white">
@@ -174,7 +174,7 @@ function Panel({
           </span>
           <span className={compact ? "sr-only" : "min-w-0"}>
             <span className="block truncate text-[12.5px] font-semibold text-white">{user.name}</span>
-            <span className="block truncate text-[11px] text-mist/65">@{user.username} · My profile</span>
+            <span className="block truncate text-[11px] text-mist/65">My profile</span>
           </span>
         </Link>
         <form action={logoutAction} className="mt-2">

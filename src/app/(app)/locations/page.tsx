@@ -33,12 +33,12 @@ const NOTICES: Record<string, string> = {
 
 const fieldBox = "h-[46px] w-full rounded-lg border border-line bg-white px-3 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 // Header cells stay visible while scrolling on desktop (the menu is a sidebar, so they stick to the top).
-const th = "bg-canvas px-4 py-3.5 text-left text-[11.5px] font-extrabold text-ink first:pl-6 last:pr-6 lg:sticky lg:top-0 lg:z-10 lg:shadow-[inset_0_-1px_0_var(--color-line)]";
-const td = "px-4 py-4 align-middle text-[13px] text-ink first:pl-6 last:pr-6";
+const th = "bg-canvas px-4 py-3.5 text-left text-[11.5px] font-semibold text-muted first:pl-6 last:pr-6 lg:sticky lg:top-0 lg:z-10 lg:shadow-[inset_0_-1px_0_var(--color-line)]";
+const td = "px-4 py-2.5 align-middle text-[13px] text-ink first:pl-6 last:pr-6";
 
 function Badge({ active }: { active: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] uppercase ${active ? "bg-green-soft text-green-ink" : "bg-canvas text-muted"}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${active ? "bg-green-soft text-green-ink" : "bg-canvas text-muted"}`}>
       <span aria-hidden="true" className="size-1.5 rounded-[3px] bg-current" />
       {active ? "Active" : "Inactive"}
     </span>
@@ -74,21 +74,21 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
   const filtered = Boolean(filters.q || filters.typeId || filters.status);
   // Types without locations have no rows, so they are listed at the end (last page, unfiltered) to stay editable.
   const emptyTypes = !filtered && page === pageCount ? types.filter((t) => t.locationCount === 0) : [];
-  const colCount = canManage ? 6 : 5;
+  const colCount = canManage ? 5 : 4;
 
   const typeHeader = (t: LocationTypeRow) => (
     <tr className="border-t border-line bg-brand-soft/50">
       <td colSpan={colCount} className="px-4 py-3 pl-6 pr-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink">
-            <span className="font-extrabold">{t.name}</span>
+            <span className="font-bold">{t.name}</span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-muted">
               {t.locationCount} location{t.locationCount === 1 ? "" : "s"}
             </span>
             <span className="text-[11.5px] text-muted">Type sort order {t.sortOrder}</span>
           </p>
           {canManage ? (
-            <div className="flex gap-2">
+            <div className="row-actions flex gap-2">
               <LocationTypeModalButton
                 label="Edit type"
                 icon="pencil"
@@ -187,7 +187,6 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
               <tr>
                 <th className={`${th} w-14`}>#</th>
                 <th className={th}>Name</th>
-                <th className={th}>Type</th>
                 <th className={th}>Sort order</th>
                 <th className={th}>Status</th>
                 {canManage ? <th className={`${th} text-right`}>Actions</th> : null}
@@ -205,12 +204,11 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
                       {/* Row number continues across pages (page 2 starts at 21), as on Reservations */}
                       <td className={`${td} font-semibold text-muted`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
                       <td className={`${td} font-semibold`}>{l.name}</td>
-                      <td className={td}>{l.typeName}</td>
                       <td className={`${td} text-muted`}>{l.sortOrder}</td>
                       <td className={td}><Badge active={l.isActive} /></td>
                       {canManage ? (
                         <td className={`${td} text-right`}>
-                          <div className="flex justify-end gap-2">
+                          <div className="row-actions flex justify-end gap-2">
                             <LocationModalButton
                               label="Edit"
                               icon="pencil"

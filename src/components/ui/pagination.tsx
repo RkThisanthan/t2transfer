@@ -37,8 +37,7 @@ export function Pagination({ page, pageCount, hrefFor, total, pageSize, itemLabe
         Page <span className="font-semibold text-ink">{page}</span> of <span className="font-semibold text-ink">{pageCount}</span>
         {total !== undefined && pageSize ? (
           <span>
-            {" · "}
-            {total === 0 ? `No ${itemLabel}` : `Showing ${from}–${to} of ${total.toLocaleString("en-GB")}`}
+            {total === 0 ? `, no ${itemLabel}` : `, showing ${from}–${to} of ${total.toLocaleString("en-GB")}`}
           </span>
         ) : null}
       </p>

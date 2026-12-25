@@ -3,9 +3,9 @@ import { PageIntro } from "@/components/ui/page-intro";
 
 // Menu items whose screens are not built yet.
 const PENDING: Record<string, { title: string; note: string }> = {
-  testimonials: { title: "Testimonials", note: "Testimonials are built later in Phase 1 (P1-TST)." },
-  vouchers: { title: "Voucher Codes", note: "Vouchers and voucher users are built later in Phase 1 (P1-VCH)." },
-  "driver-assign": { title: "Driver Assign", note: "Driver assignment stays on the old admin panel until Driver Planning in Phase 3." },
+  testimonials: { title: "Testimonials", note: "Testimonials are not available here yet. Keep using the old admin panel for now." },
+  vouchers: { title: "Voucher Codes", note: "Vouchers are not available here yet. Keep using the old admin panel for now." },
+  "driver-assign": { title: "Driver Assign", note: "Driver assignment is not available here yet. Keep using the old admin panel for now." },
 };
 
 export default async function PendingModulePage({ params }: { params: Promise<{ module: string }> }) {
@@ -13,7 +13,7 @@ export default async function PendingModulePage({ params }: { params: Promise<{ 
   if (!info) notFound();
   return (
     <div className="flex flex-col gap-6">
-      <PageIntro eyebrow="NOT BUILT YET" title={info.title} description={info.note} />
+      <PageIntro title={info.title} description={info.note} />
     </div>
   );
 }

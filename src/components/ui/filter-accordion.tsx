@@ -11,7 +11,7 @@ export function FilterAccordion({ title, activeCount, children }: { title: strin
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 hover:bg-footer lg:px-6 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-3">
           <Icon name="sliders-horizontal" size={18} />
-          <h2 className="text-[15px] text-ink">{title}</h2>
+          <h2 className="text-[15px] font-bold text-ink">{title}</h2>
           {activeCount > 0 ? (
             <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-dark">
               {activeCount} {activeCount === 1 ? "filter" : "filters"} active

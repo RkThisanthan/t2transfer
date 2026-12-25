@@ -130,8 +130,8 @@ export function ReservationForm({ action, initial, locationGroups, phoneCodes, s
       const done = Object.keys(res.legRates).map((k) => `${k === "single" ? "Transfer" : k[0].toUpperCase() + k.slice(1)}: ${formatMoney(res.legRates[k])}`);
       if (Object.keys(res.legRates).length && res.upgradeCost) done.push(`Business surcharge: ${formatMoney(res.upgradeCost)}`);
       for (const [k, v] of Object.entries(res.nightCharges)) if (v > 0) done.push(`Night charge (${k === "single" ? "transfer" : k}): ${formatMoney(v)}`);
-      if (res.ok) toast("success", [`Filled from current rates. ${done.join(" · ")}`]);
-      else toast("warning", [...(done.length ? [`Filled: ${done.join(" · ")}`] : []), ...res.messages.map((m) => `Not priced — ${m}. Enter it by hand.`)]);
+      if (res.ok) toast("success", [`Filled from current rates. ${done.join(", ")}`]);
+      else toast("warning", [...(done.length ? [`Filled: ${done.join(", ")}`] : []), ...res.messages.map((m) => `Not priced — ${m}. Enter it by hand.`)]);
     });
   };
 
@@ -394,7 +394,7 @@ function pickMoney(values: FormValues): FormValues {
 function Card({ title, children, error }: { title: string; children: React.ReactNode; error?: string }) {
   return (
     <section className="rounded-xl border border-line bg-white p-4 lg:p-6">
-      <h2 className="mb-5 text-[15px] text-ink">{title}</h2>
+      <h2 className="mb-5 text-[15px] font-bold text-ink">{title}</h2>
       {error ? <p className="-mt-3 mb-4 text-[11.5px] text-danger">{error}</p> : null}
       {children}
     </section>
@@ -411,7 +411,7 @@ function Field({ label, name, error, required, hint, children }: { label: string
       <label htmlFor={name} className="text-[11.5px] font-semibold text-ink">
         {label}
         {required ? <span className="text-danger"> *</span> : null}
-        {hint ? <span className="font-normal text-muted"> · {hint}</span> : null}
+        {hint ? <span className="font-normal text-muted"> ({hint})</span> : null}
       </label>
       {children}
       {error ? <p id={`${name}-error`} className="text-[11.5px] text-danger">{error}</p> : null}

@@ -80,7 +80,7 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
           <>
             {canManageLocations ? (
               <LocationModalButton
-                label="Create New Location"
+                label="New location"
                 icon="map-pin-plus"
                 buttonClassName="w-full sm:w-auto"
                 title="New location"
@@ -92,7 +92,7 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
             ) : null}
             {canManage ? (
               <RateModalButton
-                label="Create Rates"
+                label="New rate"
                 icon="plus-white"
                 variant="primary"
                 className="w-full sm:w-auto"
@@ -131,9 +131,7 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
         </Form>
       </FilterAccordion>
 
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-[17px] text-ink">Route rates</h2>
-      </div>
+      <h2 className="text-[15px] font-bold text-ink">Route rates</h2>
 
       {result.items.length === 0 ? (
         <p className="rounded-xl border border-line bg-white px-6 py-10 text-center text-[13px] text-muted">No rates match this route.</p>

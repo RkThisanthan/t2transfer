@@ -29,7 +29,7 @@ function Item({ label, children }: { label: string; children: React.ReactNode })
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-line bg-white p-4 lg:p-6">
-      <h2 className="mb-5 text-[15px] text-ink">{title}</h2>
+      <h2 className="mb-5 text-[15px] font-bold text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -64,14 +64,11 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-2">
-          <p className="text-[11px] text-brand-dark">RESERVATION · ID {r.id}</p>
           <h1 className="text-[24px] font-bold text-ink lg:text-[28px]">{r.reference}</h1>
-          <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-muted">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-muted">
             <StatusBadge status={r.status} deleted={deleted} />
             <span>{SITE_NAMES[r.site]}</span>
-            <span>·</span>
             <span>{TRIP_LABELS[r.tripType]}</span>
-            <span>·</span>
             <span>Created {formatInstant(r.createdAt)} ({r.source === "api" ? "website" : r.source})</span>
           </div>
         </div>
@@ -85,6 +82,14 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
 
       <NoticeToast messages={NOTICES} />
       {deleted ? <p className="rounded-lg border border-line bg-white px-4 py-3 text-[12.5px] text-muted">Deleted {formatInstant(r.deletedAt)}. Restore it to edit.</p> : null}
+
+      <Card title="Journey">
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+          <OutboundLeg leg={r.legs.find((l) => l.kind !== "departure")} names={names} />
+          <div aria-hidden="true" className="h-px bg-line lg:h-auto lg:w-px" />
+          <DepartureLeg leg={r.legs.find((l) => l.kind === "departure")} names={names} />
+        </div>
+      </Card>
 
       <Card title="Booking details">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -102,14 +107,6 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
           <Item label="Updated by">{who(r.updatedBy)}</Item>
           {deleted ? <Item label="Deleted">{formatInstant(r.deletedAt)}</Item> : null}
         </dl>
-      </Card>
-
-      <Card title="Journey">
-        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
-          <OutboundLeg leg={r.legs.find((l) => l.kind !== "departure")} names={names} />
-          <div aria-hidden="true" className="h-px bg-line lg:h-auto lg:w-px" />
-          <DepartureLeg leg={r.legs.find((l) => l.kind === "departure")} names={names} />
-        </div>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -156,7 +153,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
             <Item label={`Total (${r.currency})`}><span className="text-[17px] font-bold">{formatMoney(r.total, r.currency)}</span></Item>
           </dl>
           {r.source === "api" && legsTotal === 0 ? (
-            <p className="mt-4 text-[11.5px] text-muted">Website bookings are not priced yet: the rates module comes later in Phase 1. Set the rates by editing the reservation.</p>
+            <p className="mt-4 text-[11.5px] text-muted">This website booking has no prices yet. Edit it and use “Calculate from rates” to fill them in.</p>
           ) : null}
         </Card>
         <Card title="Notes">
@@ -179,7 +176,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
                   <span className="w-44 shrink-0 text-[12.5px] text-muted">{formatInstant(h.createdAt)}</span>
                   <span className="text-[12.5px] text-ink">
                     <span className="font-semibold">{HISTORY_LABELS[h.action]}</span> by {h.userName ?? (h.apiClientName ? `website (${h.apiClientName})` : "system")}
-                    {changed.length ? <span className="text-muted"> · {changed.join(", ")}</span> : null}
+                    {changed.length ? <span className="text-muted">: {changed.join(", ")}</span> : null}
                   </span>
                 </li>
               );

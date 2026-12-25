@@ -79,3 +79,13 @@
     cursor: pointer;
   }
 }
+
+/* Buttons inside table rows and cards: compact on desktop, full 44px touch size below lg. Their pop-ups keep normal buttons. */
+@utility row-actions {
+  @media (width >= 64rem) {
+    & button:not(dialog *, .size-8) {
+      height: 36px;
+      padding-inline: 12px;
+    }
+  }
+}
